@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ja">
+ 
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>研修管理メニュー | Skill Support System</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+</head>
+ 
+<body>
+    <header class="header" id="header"></header>
+    <script src="js/common.js"></script>
+ 
+    <!-- メイン -->
+    <main class="main-content">
+ 
+        <div class="page-title">
+ 
+            <h1>
+                研修管理メニュー
+            </h1>
+ 
+        </div>
+ 
+        <!-- お知らせ -->
+        <section class="card">
+            <h2>お知らせ</h2>
+            <p>研修に関するお知らせは、<a href="notification-list.html" class="back-link">お知らせ一覧</a>で確認できます。</p>
+        </section>
+ 
+        <!-- 利用状況 -->
+        <section class="card">
+ 
+            <h2>
+                利用状況
+            </h2>
+            <p class="note" id="scopeNote" style="margin: 0 0 12px;"></p>
+ 
+            <div class="statistics-area">
+ 
+                <div class="statistics-card">
+ 
+                    <h3>
+                        登録研修
+                    </h3>
+ 
+                    <p class="number"
+                       id="trainingMasterCount">
+                        0
+                    </p>
+ 
+                </div>
+ 
+                <div class="statistics-card">
+ 
+                    <h3>
+                        申請件数
+                    </h3>
+ 
+                    <p class="number"
+                       id="applicationCount">
+                        0
+                    </p>
+ 
+                </div>
+ 
+                <div class="statistics-card">
+ 
+                    <h3>
+                        受講履歴
+                    </h3>
+ 
+                    <p class="number"
+                       id="historyCount">
+                        0
+                    </p>
+ 
+                </div>
+ 
+            </div>
+ 
+        </section>
+ 
+        <!-- メニュー -->
+        <section class="menu-grid">
+ 
+            <a href="training-master-list.html" data-roles="hr"
+               class="menu-card">
+ 
+                <h3>
+                    研修マスタ検索・一覧
+                </h3>
+ 
+                <p>
+                    研修マスタ検索<br>
+                    一覧確認・編集・削除
+                </p>
+ 
+            </a>
+
+            <a href="training-master-form.html" data-roles="hr"
+               class="menu-card">
+ 
+                <h3>
+                    研修情報入力
+                </h3>
+ 
+                <p>
+                    研修マスタ新規登録<br>
+                    研修情報編集
+                </p>
+ 
+            </a>
+ 
+            <!-- 一時非表示：受講履歴の一括登録
+            <a href="training-history.html" data-roles="hr"
+               class="menu-card">
+ 
+                <h3>
+                    受講履歴の一括登録
+                </h3>
+ 
+                <p>
+                    CSV取込<br>
+                    一括登録
+                </p>
+ 
+            </a>
+            -->
+ 
+            <a href="training-apply.html"
+               class="menu-card">
+ 
+                <h3>
+                    自己受講申請
+                </h3>
+ 
+                <p>
+                    自己受講履歴登録<br>
+                    受講申請
+                </p>
+ 
+            </a>
+ 
+            <a href="training-approval.html" data-roles="hr,head"
+               class="menu-card">
+ 
+                <h3>
+                    受講申請承認
+                </h3>
+ 
+                <p>
+                    承認処理<br>
+                    却下
+                </p>
+ 
+            </a>
+ 
+            <a href="training-status.html" data-roles="hr,head"
+               class="menu-card">
+ 
+                <h3>
+                    全社員受講状況照会
+                </h3>
+ 
+                <p>
+                    社員検索<br>
+                    状況確認
+                </p>
+ 
+            </a>
+ 
+            <a href="training-my-status.html"
+               class="menu-card">
+ 
+                <h3>
+                    自己受講状況照会
+                </h3>
+ 
+                <p>
+                    自分の受講状況確認
+                </p>
+ 
+            </a>
+ 
+        </section>
+ 
+        <!-- システム概要 -->
+        <section class="card">
+ 
+            <h2>
+                システム概要
+            </h2>
+ 
+            <p>
+                本システムでは研修マスタ検索・一覧、
+                研修情報入力、
+                自己受講申請、
+                受講申請承認、
+                全社員受講状況照会、
+                自己受講状況照会を行います。
+            </p>
+ 
+        </section>
+ 
+    </main>
+ 
+    <footer>
+        © 2026 SkillSupportSystem
+    </footer>
+    <script src="js/storage.js"></script>
+    <script src="js/training-index.js"></script>
+ 
+</body>
+</html>

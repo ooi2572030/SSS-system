@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>帳票出力 | Skill Support System</title>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        /* ========== 帳票出力画面だけの固有スタイル ==========
+           全体・ヘッダー・メニュー・カード等の共通レイアウトは
+           css/style.css と js/common.js に任せる（他の画面と同じ書き方） */
+
+        /* フォームレイアウト */
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .form-item label {
+            display: block;
+            font-size: 0.85rem;
+            color: #666;
+            margin-bottom: 6px;
+            font-weight: bold;
+        }
+
+        .form-item select, .form-item input {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 0.95rem;
+            box-sizing: border-box;
+            background-color: #fff;
+        }
+
+        /* アクションボタン（共通の .btn に色だけ付ける） */
+        .button-group {
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+            margin-top: 20px;
+        }
+
+        .btn.btn-pdf {
+            background-color: #dc3545;
+            color: #ffffff;
+        }
+        .btn.btn-pdf:hover {
+            background-color: #c82333;
+        }
+
+        .btn.btn-excel {
+            background-color: #28a745;
+            color: #ffffff;
+        }
+        .btn.btn-excel:hover {
+            background-color: #218838;
+        }
+
+        /* 非表示にした項目は、共通CSSに display があっても必ず消す */
+        #unit-item[hidden] { display: none; }
+
+        /* プレビュー領域 */
+        .preview-box {
+            border: 2px dashed #ccc;
+            background-color: #fafafa;
+            border-radius: 6px;
+            padding: 40px;
+            text-align: center;
+            color: #666;
+        }
+
+        .preview-box p {
+            margin: 8px 0;
+        }
+
+        .preview-box .cond { font-size: 1rem; font-weight: bold; color: #2c3e50; }
+
+        /* エラー表示 */
+        .error-text { color: #dc3545; font-size: 0.85rem; margin: 6px 0 0; }
+        .form-item select.invalid { border-color: #dc3545; }
+        .form-item input.invalid { border-color: #dc3545; }
+
+        /* ---- 社員の検索（名前・IDで絞り込み） ---- */
+        .combo { position: relative; }
+        .combo-list {
+            position: absolute; top: 100%; left: 0; right: 0; margin: 2px 0 0; padding: 4px 0;
+            list-style: none; max-height: 240px; overflow-y: auto;
+            background: #fff; border: 1px solid #ccc; border-radius: 4px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.12); z-index: 50;
+        }
+        .combo-list li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; cursor: pointer; font-size: 0.95rem; }
+        .combo-list li small { color: #888; }
+        .combo-list li.active, .combo-list li:hover { background: #eef4fb; }
+        .combo-list li.combo-empty { color: #888; cursor: default; background: #fff; }
+    </style>
+</head>
+<body data-roles="hr,head">
+    <header class="header" id="header"></header>
+    <script src="js/common.js"></script>
+
+    <!-- メインコンテンツ：帳票出力 -->
+    <main class="main-content">
+        <h2 class="page-title" style="margin-bottom: 20px;">育成状況レポート出力</h2>
+
+        <!-- 出力条件指定カード -->
+        <div class="card">
+            <h3 class="section-title">出力条件の指定</h3>
+
+            <!-- TODO（実装時）：下の2つのボタンの formaction を、Excel・PDFを作成するDjangoのURLに変える（例：/report/excel/、/report/pdf/） -->
+            <form id="report-form" method="get" novalidate>
+                <div class="form-grid">
+                    <div class="form-item">
+                        <label for="report_type">レポート種別</label>
+                        <select id="report_type" name="report_type">
+                            <option value="employee">社員別育成状況レポート</option>
+                            <option value="department">部署別育成状況レポート</option>
+                        </select>
+                    </div>
+
+                    <div class="form-item">
+                        <label for="emp-search" id="target-label">対象社員</label>
+
+                        <!-- 社員別：名前・IDで検索して選ぶ（選んだ社員のIDが target として送られる） -->
+                        <div class="combo" id="emp-combo">
+                            <input type="text" id="emp-search" autocomplete="off" placeholder="名前またはIDで検索（例：山田、e101）"
+                                   role="combobox" aria-expanded="false" aria-controls="emp-list">
+                            <input type="hidden" id="emp-id" name="target">
+                            <ul class="combo-list" id="emp-list" role="listbox" hidden></ul>
+                        </div>
+
+                        <!-- 部署別：一覧から選ぶ -->
+                        <select id="target" name="target" hidden disabled></select>
+
+                        <p class="error-text" id="target-error" hidden>対象を選択してください</p>
+                    </div>
+
+                    <!-- 部署別のみ表示：選んだ部の「課」を選ぶ（社員別では出さない） -->
+                    <div class="form-item" id="unit-item" hidden>
+                        <label for="target-unit">対象課</label>
+                        <select id="target-unit" name="unit" disabled></select>
+                    </div>
+
+                    <div class="form-item">
+                        <label for="fiscal_year">対象年度</label>
+                        <select id="fiscal_year" name="fiscal_year"></select>
+                    </div>
+
+                    <div class="form-item">
+                        <label for="month">対象月</label>
+                        <select id="month" name="month"></select>
+                    </div>
+                </div>
+
+                <div class="button-group">
+                    <button type="submit" class="btn btn-excel" data-format="excel" formaction="TODO_report_excel_url">📊 Excel出力</button>
+                    <button type="submit" class="btn btn-pdf" data-format="pdf" formaction="TODO_report_pdf_url">🖨️ PDF出力</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- プレビューカード -->
+        <div class="card">
+            <h3 class="section-title">出力プレビュー</h3>
+            <div class="preview-box">
+                <p id="preview-main" style="font-size: 1.1rem; font-weight: bold; color: #444;">出力条件を選択するとプレビューがここに表示されます</p>
+                <p id="preview-sub" style="font-size: 0.85rem;">※管理権限を持つユーザーのみ出力可能です。</p>
+            </div>
+        </div>
+
+    </main>
+
+
+    <script>
+        // ★ダミーデータ。実装時はDBから取得した値に置き換える
+        const EMPLOYEES = [
+            { id: "1", code: "e101", name: "山田 太郎", dept: "開発部" },
+            { id: "2", code: "e102", name: "佐藤 花子", dept: "開発部" },
+            { id: "3", code: "e103", name: "鈴木 次郎", dept: "営業部" },
+            { id: "4", code: "e104", name: "高橋 健",   dept: "総務部" },
+            { id: "5", code: "e105", name: "伊藤 結衣", dept: "営業部" },
+            { id: "6", code: "e106", name: "鈴木 美咲", dept: "開発部" }
+        ];
+        // 部署・課は common.js の組織マスタ（ORG）から作る。他の画面と一覧を揃えるため、この画面では二重に持たない
+        // （閲覧範囲がある利用者は sssScopeOrg で範囲内の部・課だけになる。common.js が読めない場合は予備の一覧を使う）
+        const FALLBACK_ORG = [
+            { name: "営業部", units: [{ name: "第一営業課" }, { name: "第二営業課" }] },
+            { name: "開発部", units: [{ name: "システム課" }, { name: "セキュリティ課" }, { name: "基盤課" }] },
+            { name: "人事部", units: [{ name: "人事課" }, { name: "研修課" }] },
+            { name: "総務部", units: [{ name: "総務課" }, { name: "経理課" }] },
+            { name: "企画部", units: [{ name: "企画課" }, { name: "広報課" }] },
+            { name: "製造部", units: [{ name: "製造第一課" }, { name: "製造第二課" }] }
+        ];
+        const ORG_SRC = (typeof sssScopeOrg !== "undefined") ? sssScopeOrg()
+                      : (typeof ORG !== "undefined" ? ORG : FALLBACK_ORG);
+        const DEPARTMENTS = [{ id: "all", label: "全社（全部署）", units: [] }]
+            .concat(ORG_SRC.map((d, k) => ({
+                id: String((typeof d.i === "number" ? d.i : k) + 1),   // 全社組織での部の番号（閲覧範囲で絞っても変わらない）
+                label: d.name,
+                units: d.units.map(u => u.name)
+            })));
+
+        const $ = id => document.getElementById(id);
+        // ※common.js にも esc という名前の関数があるため、同じ名前で const を宣言すると
+        //   「Identifier 'esc' has already been declared」で画面のスクリプト全体が止まる。名前を変えておく
+        const pageEsc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+        const typeSel = $("report_type"), deptSel = $("target"), yearSel = $("fiscal_year"), monthSel = $("month");
+        const unitSel = $("target-unit"), unitItem = $("unit-item");
+        const empSearch = $("emp-search"), empId = $("emp-id"), empList = $("emp-list");
+        const isEmp = () => typeSel.value === "employee";
+
+        // ★設定：年度は4月始まり（4月〜翌年3月）。会社の決まりに合わせて変える
+        const FISCAL_START_MONTH = 4;
+        const FIRST_FISCAL_YEAR = 2020;   // 選べる、いちばん古い年度
+
+        const now = new Date();
+        const nowYM = now.getFullYear() * 12 + (now.getMonth() + 1);
+        const currentFY = (now.getMonth() + 1) >= FISCAL_START_MONTH ? now.getFullYear() : now.getFullYear() - 1;
+
+        // ---------- 年度・月 ----------
+        function renderYears() {
+            const list = [];
+            for (let y = currentFY; y >= FIRST_FISCAL_YEAR; y--) list.push(y);
+            yearSel.innerHTML = list.map(y => `<option value="${y}">${y}年度</option>`).join("");
+        }
+
+        // 月の選択肢（年度の始まりの月から12か月）。まだ来ていない月は選べない
+        function renderMonths() {
+            const fy = Number(yearSel.value);
+            const keep = monthSel.value;
+            const months = Array.from({ length: 12 }, (_, i) => ((FISCAL_START_MONTH - 1 + i) % 12) + 1);
+            const isFuture = m => ((m >= FISCAL_START_MONTH ? fy : fy + 1) * 12 + m) > nowYM;
+            monthSel.innerHTML = months.map(m => `<option value="${m}"${isFuture(m) ? " disabled" : ""}>${m}月</option>`).join("");
+            const ok = v => v && monthSel.querySelector(`option[value="${v}"]:not([disabled])`);
+            monthSel.value = ok(keep) ? keep : (ok(String(now.getMonth() + 1)) && fy === currentFY ? String(now.getMonth() + 1) : monthSel.querySelector("option:not([disabled])").value);
+        }
+
+        // ---------- 社員の検索 ----------
+        const empText = e => `${e.name}（${e.dept}）　${e.code}`;
+        // 名前・ID・部署のどれでも探せる。全角半角・大文字小文字は区別せず、スペース区切りはすべて含むものを探す
+        function findEmployees(q) {
+            const words = String(q).normalize("NFKC").toLowerCase().split(/\s+/).filter(Boolean);
+            return EMPLOYEES.filter(e => {
+                const hay = (e.code + e.name + e.dept).normalize("NFKC").toLowerCase().replace(/\s+/g, "");
+                return words.every(w => hay.includes(w));
+            });
+        }
+
+        let shown = [], active = -1;
+        function openList(showAll) {
+            shown = showAll ? EMPLOYEES : findEmployees(empSearch.value);
+            active = shown.length ? 0 : -1;
+            empList.innerHTML = shown.length
+                ? shown.map((e, i) => `<li role="option" data-i="${i}"${i === active ? ' class="active"' : ""}><span>${pageEsc(e.name)}（${pageEsc(e.dept)}）</span><small>${pageEsc(e.code)}</small></li>`).join("")
+                : `<li class="combo-empty">該当する社員がいません</li>`;
+            empList.hidden = false;
+            empSearch.setAttribute("aria-expanded", "true");
+        }
+        function closeList() { empList.hidden = true; empSearch.setAttribute("aria-expanded", "false"); }
+        function moveActive(d) {
+            if (!shown.length) return;
+            active = (active + d + shown.length) % shown.length;
+            [...empList.children].forEach((li, i) => li.classList.toggle("active", i === active));
+            empList.children[active].scrollIntoView({ block: "nearest" });
+        }
+        function pickEmployee(e) {
+            empSearch.value = empText(e);
+            empId.value = e.id;
+            closeList(); hideError(); updatePreview();
+        }
+
+        empSearch.addEventListener("focus", () => openList(!!empId.value));
+        empSearch.addEventListener("input", () => { empId.value = ""; openList(false); hideError(); updatePreview(); });
+        empSearch.addEventListener("keydown", e => {
+            if (e.key === "ArrowDown") { e.preventDefault(); if (empList.hidden) openList(false); else moveActive(1); }
+            else if (e.key === "ArrowUp") { e.preventDefault(); moveActive(-1); }
+            else if (e.key === "Escape") { closeList(); }
+            else if (e.key === "Enter" && !empList.hidden) { e.preventDefault(); if (shown[active]) pickEmployee(shown[active]); }
+        });
+        // 候補をクリック（入力欄からフォーカスが外れる前に選ぶ）
+        empList.addEventListener("mousedown", e => {
+            e.preventDefault();
+            const li = e.target.closest("li[data-i]");
+            if (li) pickEmployee(shown[Number(li.dataset.i)]);
+        });
+        // 入力欄から出たとき：候補が1人に絞れていれば、その人を選ぶ（IDを打ち切ってそのまま進める）
+        empSearch.addEventListener("blur", () => {
+            closeList();
+            if (!empId.value && empSearch.value.trim()) {
+                const hit = findEmployees(empSearch.value);
+                if (hit.length === 1) pickEmployee(hit[0]);
+            }
+        });
+
+        // ---------- 対象（社員／部署・課）の切り替え ----------
+        function getTarget() {
+            if (isEmp()) return { value: empId.value, text: empId.value ? empSearch.value : "" };
+            const deptText = deptSel.options[deptSel.selectedIndex].text;
+            if (deptSel.value === "all") return { value: deptSel.value, text: deptText };
+            // 課を選べば「部＋課」、選ばなければ「部＋全課」が対象になる
+            return { value: deptSel.value, text: deptText + " " + (unitSel.value || "全課") };
+        }
+
+        // 選んだ部に合わせて「対象課」の選択肢を作り直す。全社のときは課では絞れないので選べなくする
+        function renderUnits() {
+            const dept = DEPARTMENTS.find(o => o.id === deptSel.value);
+            const units = dept ? dept.units : [];
+            unitSel.innerHTML = `<option value="">全課${dept && dept.id !== "all" ? "（" + pageEsc(dept.label) + "全体）" : ""}</option>`
+                + units.map(u => `<option value="${pageEsc(u)}">${pageEsc(u)}</option>`).join("");
+            unitSel.disabled = isEmp() || units.length === 0;
+        }
+
+        function renderTargets() {
+            const emp = isEmp();
+            $("target-label").textContent = emp ? "対象社員" : "対象部署";
+            $("target-label").htmlFor = emp ? "emp-search" : "target";
+            $("emp-combo").hidden = !emp;  empId.disabled = !emp;
+            deptSel.hidden = emp;          deptSel.disabled = emp;
+            unitItem.hidden = emp;         // 「対象課」は部署別のときだけ出す
+            if (emp) { empSearch.value = ""; empId.value = ""; closeList(); unitSel.disabled = true; }
+            else {
+                const keepDept = deptSel.value;
+                deptSel.innerHTML = DEPARTMENTS.map(o => `<option value="${o.id}">${pageEsc(o.label)}</option>`).join("");
+                if (keepDept && DEPARTMENTS.some(o => o.id === keepDept)) deptSel.value = keepDept;
+                renderUnits();
+            }
+            hideError();
+            updatePreview();
+        }
+
+        function updatePreview() {
+            const typeText = typeSel.options[typeSel.selectedIndex].text;
+            const periodText = `${yearSel.options[yearSel.selectedIndex].text} ${monthSel.options[monthSel.selectedIndex].text}`;
+            const t = getTarget();
+            if (!t.value) {
+                $("preview-main").textContent = "出力条件を選択するとプレビューがここに表示されます";
+                $("preview-main").className = "";
+                return;
+            }
+            $("preview-main").className = "cond";
+            $("preview-main").textContent = `${typeText} ／ ${t.text} ／ ${periodText}`;
+        }
+
+        function hideError() { $("target-error").hidden = true; empSearch.classList.remove("invalid"); deptSel.classList.remove("invalid"); }
+
+        typeSel.addEventListener("change", renderTargets);
+        deptSel.addEventListener("change", () => { renderUnits(); hideError(); updatePreview(); });
+        unitSel.addEventListener("change", updatePreview);
+        yearSel.addEventListener("change", () => { renderMonths(); updatePreview(); });
+        monthSel.addEventListener("change", updatePreview);
+
+        // Excel出力・PDF出力ボタン（どちらのボタンで送信したかは e.submitter で分かる）
+        $("report-form").addEventListener("submit", e => {
+            if (!getTarget().value) {
+                e.preventDefault();
+                $("target-error").textContent = !isEmp() ? "対象部署を選択してください"
+                    : empSearch.value.trim() ? "候補の一覧から社員を選んでください" : "対象社員を選択してください";
+                $("target-error").hidden = false;
+                (isEmp() ? empSearch : deptSel).classList.add("invalid");
+                return;
+            }
+            // TODO（実装時）：次の2行を消す。フォームがサーバーに送られ、ExcelまたはPDFがダウンロードされる
+            e.preventDefault();
+            alert((e.submitter && e.submitter.dataset.format === "excel" ? "Excel" : "PDF") + "ファイルとして出力します（※デモ表示）\n" + $("preview-main").textContent);
+        });
+
+        // ※ハンバーガーメニューの開閉は js/common.js が担当する（他の画面と共通）
+
+        renderYears();
+        renderMonths();
+        renderTargets();
+    </script>
+
+</body>
+</html>

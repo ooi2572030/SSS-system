@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>研修マスタ検索・一覧 | Skill Support System</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+</head>
+
+<body data-roles="hr">
+
+    <header class="header" id="header"></header>
+    <script src="js/common.js"></script>
+
+    <main class="main-content">
+        <div class="page-title">
+            <h1>研修マスタ検索・一覧</h1>
+        </div>
+
+        <!-- 検索条件 -->
+        <section class="card">
+            <h2>検索条件</h2>
+
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="searchName">研修名</label>
+                    <input type="text" id="searchName" placeholder="研修名で検索...">
+                </div>
+
+                <div class="form-group">
+                    <label for="searchCategory">研修区分</label>
+                    <select id="searchCategory">
+                        <option value="">すべて</option>
+                        <option value="必須">必須</option>
+                        <option value="選択">選択</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="button-group">
+                <button type="button" class="btn-primary" onclick="searchTraining()">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    検索
+                </button>
+                <a href="training-master-form.html" class="btn-success" style="text-decoration: none;">
+                    <i class="fa-solid fa-plus"></i>
+                    研修情報入力
+                </a>
+            </div>
+        </section>
+
+        <!-- 登録済み研修一覧 -->
+        <section class="card">
+            <h2>登録済み研修一覧</h2>
+
+            <div class="table-wrapper">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>研修名</th>
+                            <th>区分</th>
+                            <th>開催日</th>
+                            <th>主催部署</th>
+                            <th>編集</th>
+                            <th>削除</th>
+                        </tr>
+                    </thead>
+                    <tbody id="trainingList">
+                    </tbody>
+                </table>
+            </div>
+
+            <div id="pagination" class="pagination"></div>
+        </section>
+    </main>
+
+    <footer>
+        © 2026 SkillSupportSystem
+    </footer>
+
+    <script src="js/storage.js"></script>
+    <script src="js/training-master-list.js"></script>
+
+</body>
+
+</html>

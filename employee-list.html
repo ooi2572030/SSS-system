@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>社員情報一覧 - Skill Support System</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/employee.css">
+</head>
+<body data-roles="hr">
+    <header class="header" id="header"></header>
+    <script src="js/common.js"></script>
+
+    <main class="main-content">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <h2 class="page-title" style="margin: 0; border: none; padding: 0;">社員情報一覧（人事担当者専用）</h2>
+            <a href="employee-form.html" class="btn btn-primary">＋ 新規社員登録</a>
+        </div>
+
+        <div class="card">
+            <form class="search-form" id="search-form" onsubmit="return onSearch(event)">
+                <div class="form-group">
+                    <label>社員ID / 氏名検索</label>
+                    <input type="text" id="keyword" class="form-control" placeholder="IDまたは名前を入力">
+                </div>
+                <div class="form-group">
+                    <label>部署絞り込み</label>
+                    <select class="form-select" id="f-dept" onchange="onDeptChange()">
+                        <option value="">すべての部署</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>課絞り込み</label>
+                    <select class="form-select" id="f-unit" disabled>
+                        <option value="">すべての課</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>年次絞り込み</label>
+                    <select class="form-select" id="f-year">
+                        <option value="">すべての年次</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>並び替え順</label>
+                    <select class="form-select" id="f-sort">
+                        <option value="id_asc">社員ID（昇順）</option>
+                        <option value="score_desc">評価スコア（高い順）</option>
+                    </select>
+                </div>
+                <div class="form-group" style="display: flex; flex-direction: row; gap: 8px;">
+                    <button type="submit" class="btn btn-secondary">検索</button>
+                    <button type="button" class="btn btn-outline" onclick="onClear()">クリア</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="card" style="padding: 0;">
+            <div class="table-container">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>社員ID</th>
+                            <th>氏名</th>
+                            <th>所属（部 / 課）</th>
+                            <th>役職</th>
+                            <th>年次</th>
+                            <th>評価スコア（平均）</th>
+                            <th style="text-align: center;">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="list-body"></tbody>
+                </table>
+            </div>
+            <p id="empty-message" class="empty-message" style="display: none;">条件に一致する社員がいません。</p>
+        </div>
+
+        <!-- ページ切り替え（1ページ10人） -->
+        <div class="pager">
+            <span id="count-info" class="pager-info"></span>
+            <div id="page-buttons" class="pager-buttons"></div>
+        </div>
+    </main>
+
+    <script>
+        if (!window.SSS_DENIED) {
+            const EMP_STORE_KEY = 'sss_employees_db';
+            const PAGE_SIZE = 10;
+            const DEFAULT_COND = { keyword: '', dept: '', unit: '', year: '', sort: 'id_asc' };
+            let cond = Object.assign({}, DEFAULT_COND);
+            let page = 1;
+
+            // common.js の SSS_MEMBERS と localStorage を統合して取得
+            function getEmployees() {
+                let stored = sssGet(EMP_STORE_KEY, null);
+                if (!stored) {
+                    sssSet(EMP_STORE_KEY, SSS_MEMBERS);
+                    return SSS_MEMBERS.slice();
+                }
+                return stored;
+            }
+
+            // 登録済みの部署一覧（ORG ＋ 新規登録された部署）
+            function getKnownDepts() {
+                const set = new Set(ORG.map(o => o.name));
+                getEmployees().forEach(e => { if (e.dept) set.add(e.dept); });
+                return Array.from(set);
+            }
+
+            // 指定部署の課一覧（ORG ＋ 新規登録された課）
+            function getKnownUnits(deptName) {
+                const set = new Set();
+                const orgDept = ORG.find(o => o.name === deptName);
+                if (orgDept) orgDept.units.forEach(u => set.add(u.name));
+                getEmployees().forEach(e => {
+                    if (e.dept === deptName && e.unit) set.add(e.unit);
+                });
+                return Array.from(set);
+            }
+
+            // 別ページの評価スコアデータがあれば平均を計算、なければ社員データのscoreを使用
+            function getAvgScore(emp) {
+                const evals = sssGet('sss_evaluations', null);
+                if (evals && Array.isArray(evals[emp.id]) && evals[emp.id].length > 0) {
+                    const sum = evals[emp.id].reduce((a, b) => a + Number(b), 0);
+                    return sum / evals[emp.id].length;
+                }
+                return emp.score != null ? Number(emp.score) : null;
+            }
+
+            // 絞り込み選択肢の初期化
+            (function initFilters() {
+                const deptSel = document.getElementById('f-dept');
+                getKnownDepts().forEach(d => {
+                    deptSel.insertAdjacentHTML('beforeend', `<option value="${esc(d)}">${esc(d)}</option>`);
+                });
+                const yearSel = document.getElementById('f-year');
+                const maxYear = Math.max(1, ...getEmployees().map(e => Number(e.year) || 1));
+                for (let n = 1; n <= maxYear; n++) {
+                    yearSel.insertAdjacentHTML('beforeend', `<option value="${n}">${n}年目</option>`);
+                }
+            })();
+
+            function onDeptChange() {
+                const dept = document.getElementById('f-dept').value;
+                const unitSel = document.getElementById('f-unit');
+                unitSel.innerHTML = '<option value="">すべての課</option>';
+                if (dept) {
+                    unitSel.disabled = false;
+                    getKnownUnits(dept).forEach(u => {
+                        unitSel.insertAdjacentHTML('beforeend', `<option value="${esc(u)}">${esc(u)}</option>`);
+                    });
+                } else {
+                    unitSel.disabled = true;
+                }
+            }
+
+            function onSearch(e) {
+                e.preventDefault();
+                cond = {
+                    keyword: document.getElementById('keyword').value.trim().toLowerCase(),
+                    dept: document.getElementById('f-dept').value,
+                    unit: document.getElementById('f-unit').value,
+                    year: document.getElementById('f-year').value,
+                    sort: document.getElementById('f-sort').value
+                };
+                page = 1;
+                render();
+                return false;
+            }
+
+            function onClear() {
+                document.getElementById('search-form').reset();
+                onDeptChange();
+                cond = Object.assign({}, DEFAULT_COND);
+                page = 1;
+                render();
+            }
+
+            function filteredEmployees() {
+                let list = getEmployees().filter(e => {
+                    if (cond.keyword && !(e.id.toLowerCase().includes(cond.keyword) || e.name.toLowerCase().includes(cond.keyword))) return false;
+                    if (cond.dept && e.dept !== cond.dept) return false;
+                    if (cond.unit && e.unit !== cond.unit) return false;
+                    if (cond.year && Number(e.year) !== Number(cond.year)) return false;
+                    return true;
+                });
+                if (cond.sort === 'score_desc') {
+                    list.sort((a, b) => (getAvgScore(b) ?? -1) - (getAvgScore(a) ?? -1) || a.id.localeCompare(b.id));
+                } else {
+                    list.sort((a, b) => a.id.localeCompare(b.id));
+                }
+                return list;
+            }
+
+            function render() {
+                const list = filteredEmployees();
+                const totalPages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+                if (page > totalPages) page = totalPages;
+                const start = (page - 1) * PAGE_SIZE;
+                const rows = list.slice(start, start + PAGE_SIZE);
+
+                document.getElementById('list-body').innerHTML = rows.map(e => {
+                    const score = getAvgScore(e);
+                    const iconSrc = ROLE_ICON[e.role] || 'img/employee.jpg';
+                    const roleText = ROLE_NAME[e.role] || '';
+                    const deptDisplay = e.unit ? `${e.dept} / ${e.unit}` : e.dept;
+                    return `<tr>
+                        <td>${esc(e.id)}</td>
+                        <td>
+                            <span style="display:inline-flex;align-items:center;gap:8px;">
+                                <img src="${esc(iconSrc)}" alt="${esc(roleText)}" style="width:24px;height:24px;border-radius:50%;object-fit:cover;border:1px solid #ddd;">
+                                <strong>${esc(e.name)}</strong>
+                            </span>
+                        </td>
+                        <td>${esc(deptDisplay)}</td>
+                        <td>${esc(roleText)}</td>
+                        <td><span class="badge badge-year1">${Number(e.year) || 1}年目</span></td>
+                        <td>${score === null ? '－' : score.toFixed(1) + ' / 5.0'}</td>
+                        <td>
+                            <div class="actions">
+                                <a href="employee-detail.html?id=${encodeURIComponent(e.id)}" class="btn btn-sm btn-outline">詳細</a>
+                                <a href="employee-edit.html?id=${encodeURIComponent(e.id)}" class="btn btn-sm btn-outline">編集</a>
+                                <button type="button" onclick="confirmDelete('${esc(e.id)}')" class="btn btn-sm btn-danger-outline">削除</button>
+                            </div>
+                        </td>
+                    </tr>`;
+                }).join('');
+
+                document.getElementById('empty-message').style.display = list.length === 0 ? 'block' : 'none';
+                document.getElementById('count-info').textContent = list.length === 0 ? '' :
+                    `全${list.length}件中 ${start + 1}〜${start + rows.length}件を表示`;
+                renderPager(totalPages);
+            }
+
+            function renderPager(totalPages) {
+                const box = document.getElementById('page-buttons');
+                if (totalPages <= 1) { box.innerHTML = ''; return; }
+                const btn = (label, target, disabled, current) =>
+                    `<button type="button" class="btn btn-sm ${current ? 'btn-primary' : 'btn-outline'}" ${disabled ? 'disabled' : ''} onclick="goPage(${target})">${label}</button>`;
+                let html = btn('＜ 前へ', page - 1, page === 1, false);
+                for (let n = 1; n <= totalPages; n++) html += btn(n, n, false, n === page);
+                html += btn('次へ ＞', page + 1, page === totalPages, false);
+                box.innerHTML = html;
+            }
+
+            function goPage(n) { page = n; render(); }
+
+            function confirmDelete(id) {
+                const list = getEmployees();
+                const emp = list.find(e => e.id === id);
+                if (!emp) return;
+                if (confirm(`社員ID: ${emp.id} 「${emp.name}」 さんの情報を削除しますか？\n※紐づくスキル・評価スコア情報も削除されます。`)) {
+                    const next = list.filter(e => e.id !== id);
+                    sssSet(EMP_STORE_KEY, next);
+                    sssRecordChange('削除', '社員情報', emp.id, emp.name, []);
+                    showToast('社員情報を削除しました。');
+                    render();
+                }
+            }
+
+            render();
+        }
+    </script>
+</body>
+</html>

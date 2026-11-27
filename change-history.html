@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>変更履歴 | Skill Support System</title>
+    <style>
+      .diff {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.88rem;
+        margin-top: 10px;
+      }
+      .diff th,
+      .diff td {
+        border: 1px solid #dde3e9;
+        padding: 8px 10px;
+        text-align: left;
+      }
+      .diff th {
+        background: #f0f4f8;
+        width: 25%;
+      }
+      .diff .before {
+        background: #fdf0ee;
+        color: #a93226;
+        text-decoration: line-through;
+      }
+      .diff .after {
+        background: #eaf7ef;
+        color: #1e7e46;
+      }
+      .pager {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 14px;
+        font-size: 0.85rem;
+        color: #666;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      .pager .btns {
+        display: flex;
+        gap: 6px;
+      }
+      .pager button {
+        border: 1px solid #c8d0d8;
+        background: #fff;
+        padding: 6px 12px;
+        border-radius: 6px;
+        cursor: pointer;
+        font-family: inherit;
+      }
+      .pager button.on {
+        background: #0056b3;
+        color: #fff;
+        border-color: #0056b3;
+      }
+      .pager button:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+      }
+      .link {
+        color: #0056b3;
+        cursor: pointer;
+        background: none;
+        border: none;
+        font-family: inherit;
+        font-size: 0.85rem;
+        padding: 0;
+      }
+    </style>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+  <body>
+    <header class="header" id="header"></header>
+    <script src="js/common.js"></script>
+
+    <main class="main-content">
+      <div class="breadcrumb">
+        <a href="index.html">ダッシュボード</a> ＞ 履歴管理 ＞ 変更履歴
+      </div>
+      <h2 class="page-title">
+        変更履歴<span class="role-tag">人事担当者のみ</span>
+      </h2>
+      <p class="page-sub">
+        社員情報・スキル/資格・研修などの登録、更新（上書き）、削除の履歴を閲覧・保存できます。
+      </p>
+
+      <div class="card">
+        <div class="filter-row">
+          <div class="field">
+            <label for="fFrom">期間（開始）</label
+            ><input type="date" id="fFrom" />
+          </div>
+          <div class="field">
+            <label for="fTo">期間（終了）</label><input type="date" id="fTo" />
+          </div>
+          <div class="field">
+            <label for="fAct">操作種別</label>
+            <select id="fAct">
+              <option value="">すべて</option>
+              <option>登録</option>
+              <option>更新</option>
+              <option>削除</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="fTgt">対象</label>
+            <select id="fTgt">
+              <option value="">すべて</option>
+              <option>社員情報</option>
+              <option>スキル・資格</option>
+              <option>研修</option>
+              <option>評価目標</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="fKw">キーワード</label
+            ><input type="text" id="fKw" placeholder="対象名・操作者など" />
+          </div>
+        </div>
+        <div
+          style="margin-top: 16px; display: flex; gap: 10px; flex-wrap: wrap"
+        >
+          <button class="btn btn-primary" id="search">検索</button>
+          <button class="btn btn-secondary" id="reset">条件クリア</button>
+          <span style="flex: 1"></span>
+          <button class="btn btn-secondary" id="csv">履歴を保存（CSV）</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="table-wrap"><table class="data" id="tbl"></table></div>
+        <div class="pager">
+          <span id="count"></span>
+          <div class="btns" id="pages"></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- 詳細モーダル -->
+    <div class="modal-bg" id="modal">
+      <div class="modal">
+        <h3>変更内容の詳細</h3>
+        <div id="detail"></div>
+        <div style="text-align: right; margin-top: 20px">
+          <button class="btn btn-secondary" id="close">閉じる</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="js/common.js"></script>
+    <script>
+      if (sssGuard(["hr"])) {
+        var LOGS = [
+          [
+            "2026-10-07 17:42",
+            "企画 太郎",
+            "更新",
+            "スキル・資格",
+            "山田 太郎",
+            "資格を更新",
+            { 保有資格: ["ITパスポート", "ITパスポート、基本情報技術者"] },
+          ],
+          [
+            "2026-10-07 16:15",
+            "企画 太郎",
+            "登録",
+            "社員情報",
+            "新入 次郎",
+            "社員を新規登録",
+            {
+              氏名: [null, "新入 次郎"],
+              部署: [null, "製造部"],
+              役職: [null, "一般社員"],
+            },
+          ],
+          [
+            "2026-10-07 11:03",
+            "人事 花子",
+            "更新",
+            "社員情報",
+            "佐藤 花子",
+            "部署を異動",
+            { 部署: ["営業部", "企画部"] },
+          ],
+          [
+            "2026-10-06 15:20",
+            "企画 太郎",
+            "削除",
+            "研修",
+            "Excel基礎研修",
+            "研修マスタを削除",
+            { 研修名: ["Excel基礎研修", null], 実施日: ["2026-06-12", null] },
+          ],
+          [
+            "2026-10-06 10:48",
+            "人事 花子",
+            "更新",
+            "スキル・資格",
+            "高橋 美咲",
+            "スキルレベルを更新",
+            { Python: ["2.3", "2.8"], SQL: ["3.1", "3.4"] },
+          ],
+          [
+            "2026-10-05 14:30",
+            "企画 太郎",
+            "登録",
+            "研修",
+            "情報セキュリティ研修（秋）",
+            "研修マスタを登録",
+            {
+              研修名: [null, "情報セキュリティ研修（秋）"],
+              実施日: [null, "2026-11-10"],
+            },
+          ],
+          [
+            "2026-10-05 09:12",
+            "企画 太郎",
+            "登録",
+            "評価目標",
+            "1年目：基礎スキル習得",
+            "大きな目標を登録",
+            { 目標名: [null, "基礎スキル習得"], 対象年次: [null, "1年目"] },
+          ],
+          [
+            "2026-10-03 17:05",
+            "人事 花子",
+            "更新",
+            "社員情報",
+            "鈴木 一郎",
+            "役職を変更",
+            { 役職: ["一般社員", "主任"] },
+          ],
+          [
+            "2026-10-03 13:41",
+            "人事 花子",
+            "登録",
+            "スキル・資格",
+            "簿記2級",
+            "スキルマスタを登録",
+            { スキル名: [null, "簿記2級"], 分類: [null, "資格"] },
+          ],
+          [
+            "2026-10-02 16:22",
+            "企画 太郎",
+            "削除",
+            "社員情報",
+            "退職 三郎",
+            "社員情報を削除",
+            { 氏名: ["退職 三郎", null], 部署: ["総務部", null] },
+          ],
+          [
+            "2026-10-02 10:10",
+            "人事 花子",
+            "更新",
+            "研修",
+            "Python基礎研修",
+            "実施日を変更",
+            { 実施日: ["2026-10-20", "2026-10-27"] },
+          ],
+          [
+            "2026-10-01 09:30",
+            "企画 太郎",
+            "更新",
+            "評価目標",
+            "2年目：応用スキル習得",
+            "小さな目標の配点を変更",
+            { 配点: ["0.3", "0.5"] },
+          ],
+          [
+            "2026-09-30 15:55",
+            "人事 花子",
+            "登録",
+            "研修",
+            "受講履歴（開発部 5名）",
+            "受講履歴を登録",
+            { 研修名: [null, "コンプライアンス研修"], 受講者数: [null, "5名"] },
+          ],
+          [
+            "2026-09-29 11:18",
+            "企画 太郎",
+            "更新",
+            "スキル・資格",
+            "山田 太郎",
+            "保有資格を更新",
+            { 保有資格: ["なし", "基本情報技術者"] },
+          ],
+          [
+            "2026-09-28 14:02",
+            "人事 花子",
+            "更新",
+            "社員情報",
+            "田中 優子",
+            "氏名を変更（婚姻）",
+            { 氏名: ["木村 優子", "田中 優子"] },
+          ],
+          [
+            "2026-09-26 10:45",
+            "企画 太郎",
+            "削除",
+            "スキル・資格",
+            "旧システム管理資格",
+            "スキルマスタを削除",
+            { スキル名: ["旧システム管理資格", null] },
+          ],
+          [
+            "2026-09-25 16:30",
+            "人事 花子",
+            "登録",
+            "社員情報",
+            "中村 里奈",
+            "社員を新規登録",
+            { 氏名: [null, "中村 里奈"], 部署: [null, "開発部"] },
+          ],
+          [
+            "2026-09-24 13:20",
+            "企画 太郎",
+            "更新",
+            "評価目標",
+            "評価項目の公開設定",
+            "社員への公開を変更",
+            { 公開設定: ["非公開", "公開"] },
+          ],
+          [
+            "2026-09-22 09:50",
+            "人事 花子",
+            "更新",
+            "スキル・資格",
+            "伊藤 翔",
+            "スキルレベルを更新",
+            { Java: ["1.8", "2.2"] },
+          ],
+          [
+            "2026-09-19 17:10",
+            "企画 太郎",
+            "登録",
+            "研修",
+            "ビジネスマナー研修（秋）",
+            "研修マスタを登録",
+            { 研修名: [null, "ビジネスマナー研修（秋）"] },
+          ],
+        ].map(function (r, i) {
+          return {
+            id: i + 1,
+            dt: r[0],
+            actor: r[1],
+            act: r[2],
+            tgt: r[3],
+            name: r[4],
+            sum: r[5],
+            diff: r[6],
+          };
+        });
+
+        // この画面で実際に行われた変更（js/common.js の sssRecordChange が記録）を加える
+        sssGet(SSS_HIST_KEY, []).forEach(function (h) {
+          var diff = {};
+          h.details.forEach(function (d) { diff[d.item] = [d.before === "" ? null : d.before, d.after === "" ? null : d.after]; });
+          LOGS.push({ id: 1000 + h.changeId, dt: h.changedAt.slice(0, 16), actor: h.changedByName, act: h.operation,
+                      tgt: h.targetType, name: h.targetName, sum: h.targetType + "を" + h.operation, diff: diff });
+        });
+        LOGS.sort(function (a, b) { return a.dt < b.dt ? 1 : -1; });
+        ["fAct", "fTgt"].forEach(function (sid) {
+          var sel = document.getElementById(sid), key = sid === "fAct" ? "act" : "tgt";
+          LOGS.forEach(function (l) {
+            var has = Array.prototype.some.call(sel.options, function (o) { return o.text === l[key]; });
+            if (!has) sel.add(new Option(l[key]));
+          });
+        });
+        var PER = 8,
+          page = 1,
+          view = LOGS.slice();
+        var badgeCls = {
+          登録: "badge-green",
+          更新: "badge-blue",
+          削除: "badge-red",
+          承認: "badge-green",
+          却下: "badge-red",
+          取込: "badge-blue",
+        };
+
+        function filter() {
+          var f = document.getElementById("fFrom").value,
+            t = document.getElementById("fTo").value;
+          var a = document.getElementById("fAct").value,
+            g = document.getElementById("fTgt").value,
+            k = document.getElementById("fKw").value.trim().toLowerCase();
+          view = LOGS.filter(function (l) {
+            var d = l.dt.slice(0, 10);
+            if (f && d < f) return false;
+            if (t && d > t) return false;
+            if (a && l.act !== a) return false;
+            if (g && l.tgt !== g) return false;
+            if (k && (l.name + l.actor + l.sum).toLowerCase().indexOf(k) < 0)
+              return false;
+            return true;
+          });
+          page = 1;
+          render();
+        }
+        function render() {
+          var pages = Math.max(1, Math.ceil(view.length / PER)),
+            s = (page - 1) * PER;
+          var h =
+            "<thead><tr><th>日時</th><th>操作者</th><th>操作</th><th>対象区分</th><th>対象</th><th>概要</th><th></th></tr></thead><tbody>";
+          view.slice(s, s + PER).forEach(function (l) {
+            h +=
+              '<tr><td style="white-space:nowrap">' +
+              esc(l.dt) +
+              "</td><td>" +
+              esc(l.actor) +
+              '</td><td><span class="badge ' +
+              badgeCls[l.act] +
+              '">' +
+              esc(l.act) +
+              "</span></td><td>" +
+              esc(l.tgt) +
+              "</td><td>" +
+              esc(l.name) +
+              "</td><td>" +
+              esc(l.sum) +
+              '</td><td><button class="link" data-id="' +
+              l.id +
+              '">詳細</button></td></tr>';
+          });
+          if (!view.length)
+            h +=
+              '<tr><td colspan="7" style="text-align:center;color:#888;padding:28px">該当する履歴がありません</td></tr>';
+          document.getElementById("tbl").innerHTML = h + "</tbody>";
+          document.getElementById("count").textContent =
+            view.length +
+            "件中 " +
+            (view.length ? s + 1 : 0) +
+            "〜" +
+            Math.min(s + PER, view.length) +
+            "件を表示";
+          var b =
+            '<button id="prev"' +
+            (page === 1 ? " disabled" : "") +
+            ">前へ</button>";
+          for (var i = 1; i <= pages; i++)
+            b +=
+              '<button class="' +
+              (i === page ? "on" : "") +
+              '" data-p="' +
+              i +
+              '">' +
+              i +
+              "</button>";
+          b +=
+            '<button id="next"' +
+            (page === pages ? " disabled" : "") +
+            ">次へ</button>";
+          document.getElementById("pages").innerHTML = b;
+        }
+        document
+          .getElementById("pages")
+          .addEventListener("click", function (e) {
+            var t = e.target;
+            if (t.disabled) return;
+            if (t.id === "prev") page--;
+            else if (t.id === "next") page++;
+            else if (t.dataset.p) page = +t.dataset.p;
+            else return;
+            render();
+          });
+        document.getElementById("tbl").addEventListener("click", function (e) {
+          var id = e.target.dataset && e.target.dataset.id;
+          if (!id) return;
+          var l = LOGS.filter(function (x) {
+            return x.id == id;
+          })[0];
+          var h =
+            '<p style="font-size:.9rem;margin:0 0 8px"><b>' +
+            esc(l.dt) +
+            "</b>　" +
+            esc(l.actor) +
+            '　<span class="badge ' +
+            badgeCls[l.act] +
+            '">' +
+            esc(l.act) +
+            "</span>　" +
+            esc(l.tgt) +
+            "：" +
+            esc(l.name) +
+            "</p>";
+          h +=
+            '<table class="diff"><tr><th>項目</th><th>変更前</th><th>変更後</th></tr>';
+          Object.keys(l.diff).forEach(function (k) {
+            var v = l.diff[k];
+            h +=
+              "<tr><th>" +
+              esc(k) +
+              "</th><td" +
+              (v[0] !== null ? ' class="before"' : "") +
+              ">" +
+              (v[0] === null ? "―" : esc(v[0])) +
+              "</td><td" +
+              (v[1] !== null ? ' class="after"' : "") +
+              ">" +
+              (v[1] === null ? "―" : esc(v[1])) +
+              "</td></tr>";
+          });
+          document.getElementById("detail").innerHTML = h + "</table>";
+          document.getElementById("modal").classList.add("open");
+        });
+        document.getElementById("close").addEventListener("click", function () {
+          document.getElementById("modal").classList.remove("open");
+        });
+        document
+          .getElementById("modal")
+          .addEventListener("click", function (e) {
+            if (e.target === this) this.classList.remove("open");
+          });
+        document.getElementById("search").addEventListener("click", filter);
+        document.getElementById("reset").addEventListener("click", function () {
+          ["fFrom", "fTo", "fAct", "fTgt", "fKw"].forEach(function (id) {
+            document.getElementById(id).value = "";
+          });
+          filter();
+        });
+        document.getElementById("csv").addEventListener("click", function () {
+          var q = function (s) {
+            return '"' + String(s).replace(/"/g, '""') + '"';
+          };
+          var rows = [
+            ["日時", "操作者", "操作", "対象区分", "対象", "概要", "変更内容"],
+          ].concat(
+            view.map(function (l) {
+              return [
+                l.dt,
+                l.actor,
+                l.act,
+                l.tgt,
+                l.name,
+                l.sum,
+                Object.keys(l.diff)
+                  .map(function (k) {
+                    return (
+                      k +
+                      ": " +
+                      (l.diff[k][0] === null ? "―" : l.diff[k][0]) +
+                      " → " +
+                      (l.diff[k][1] === null ? "―" : l.diff[k][1])
+                    );
+                  })
+                  .join(" / "),
+              ];
+            }),
+          );
+          var blob = new Blob(
+            [
+              "\ufeff" +
+                rows
+                  .map(function (r) {
+                    return r.map(q).join(",");
+                  })
+                  .join("\r\n"),
+            ],
+            { type: "text/csv;charset=utf-8" },
+          );
+          var a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = "変更履歴.csv";
+          a.click();
+          URL.revokeObjectURL(a.href);
+        });
+        render();
+      }
+    </script>
+  </body>
+</html>

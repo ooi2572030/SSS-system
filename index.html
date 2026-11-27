@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ホーム | Skill Support System</title>
+    <style>
+        /* クリックできるカードのホバーアクション */
+        .clickable-card {
+            display: block;
+            text-decoration: none;
+            color: inherit;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .clickable-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 6px 16px rgba(0,0,0,0.15);
+        }
+    </style>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header class="header" id="header"></header>
+    <script src="js/common.js"></script>
+
+    <main class="main-content">
+        <h2 class="page-title" style="margin-bottom: 20px;">ホーム</h2>
+
+        <!-- 1. ウェルカムメッセージ ＆ サマリー（クリックでダッシュボードへ） -->
+        <a href="skill-visualize.html" class="card clickable-card" style="background: linear-gradient(135deg, #f0f7ff 0%, #ffffff 100%); border-left: 4px solid #0056b3;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                <div>
+                    <h3 id="home-greet" style="margin-top: 0; color: #2c3e50; font-size: 1.3rem;">お疲れ様です！</h3>
+                    <p style="color: #6c757d; font-size: 0.9rem; margin-bottom: 8px;">現在のスキル状況</p>
+                </div>
+                <span style="color: #0056b3; font-size: 0.85rem; font-weight: bold; background: #e6f0fa; padding: 4px 12px; border-radius: 20px;">詳細を見る ＞</span>
+            </div>
+            
+            <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 8px;">
+                <span id="home-score" style="font-weight: bold; font-size: 1.2rem; color: #333;">総合スコア（平均）: - / 5.0 点</span>
+                <span id="home-rate" style="font-size: 0.85rem; color: #0056b3; font-weight: bold;">年次目標に対する達成率: -%</span>
+            </div>
+            <div class="progress" style="margin: 0; background-color: #e9ecef;">
+                <div class="progress-bar" id="home-bar" style="width: 0%; background-color: #0056b3;"></div>
+            </div>
+        </a>
+
+        <!-- 2. 対応が必要なお知らせ -->
+        <div class="card">
+            <h3 class="section-title">🔔 あなたへのお知らせ <span style="font-size: 0.8rem; color: #666; font-weight: normal;">※ご対応をお願いします</span></h3>
+            <ul id="home-notices" style="list-style: none; padding: 0; margin: 0;"></ul>
+            <div style="margin-top: 12px; text-align: right;">
+                <a href="notification-list.html" class="btn btn-outline" style="font-size: 0.85rem; text-decoration: none;">お知らせ一覧を見る ＞</a>
+            </div>
+        </div>
+    </main>
+
+    <script src="js/skill-common.js"></script>
+    <script src="js/notice-store.js"></script>
+    <!-- メニュー開閉用のJavaScript -->
+    <script>
+        // ログイン中のユーザー名と、総合スコア（スキルの平均・5点満点）と今年の目標達成率を表示する
+        (function () {
+            const u = SKILL_DATA.user;
+            const avg = SKILL_UTIL.totalScore() / 10; // 総合スコアは「レベルの平均 × 10」なので ÷10 で平均に戻す
+            const targetAvg = SKILL_DATA.skills.reduce((sum, sk) => sum + SKILL_UTIL.req(sk), 0) / SKILL_DATA.skills.length;
+            const rate = Math.min(100, Math.round(avg / targetAvg * 100)); // 達成率 ＝ 平均 ÷ 目標レベルの平均
+            document.getElementById('home-greet').textContent = u.name + ' さん、お疲れ様です！';
+            document.getElementById('home-score').textContent = '総合スコア（平均）: ' + avg.toFixed(1) + ' / 5.0 点';
+            document.getElementById('home-rate').textContent = '今年の目標達成率: ' + rate + '%';
+            document.getElementById('home-bar').style.width = rate + '%';
+        })();
+
+        // 「あなたへのお知らせ」：自分に表示されるお知らせのうち、未読を重要度の高い順に最大3件表示する
+        (function () {
+            const weight = { high: 3, middle: 2, low: 1 };
+            const badge = {
+                high:   '<span class="badge badge-high" style="min-width: 60px; text-align: center;">要対応</span>',
+                middle: '<span class="badge badge-apply" style="min-width: 60px; text-align: center; background: #e08a00; color: #fff;">おすすめ</span>',
+                low:    '<span class="badge badge-pending" style="min-width: 60px; text-align: center; background: #6c757d; color: #fff;">お知らせ</span>'
+            };
+            const list = loadNotices()
+                .filter(n => noticeCanView(n) && !noticeIsRead(n.id))
+                .sort((a, b) => weight[b.importance] - weight[a.importance] || b.postedAt.localeCompare(a.postedAt))
+                .slice(0, 3);
+            const ul = document.getElementById('home-notices');
+            ul.innerHTML = list.length ? list.map((n, i) => `
+                <li style="padding: 12px 0; ${i < list.length - 1 ? 'border-bottom: 1px solid #eee;' : ''} display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                    ${badge[n.importance]}
+                    <span style="font-size: 0.95rem;"><strong>${nEsc(n.title)}</strong></span>
+                    <a href="${nEsc(n.link || 'notification-list.html')}" class="btn btn-outline" style="margin-left: auto; padding: 6px 12px; font-size: 0.8rem; text-decoration: none;" onclick="noticeSetRead(${n.id}, true)">${nEsc(n.link ? (n.linkLabel || '詳細を見る') : '確認する')}</a>
+                </li>`).join('')
+                : '<li style="padding: 12px 0; color: #888; font-size: 0.95rem;">未読のお知らせはありません</li>';
+        })();
+
+
+    </script>
+</body>
+</html>

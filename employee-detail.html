@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>社員情報詳細 - Skill Support System</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/employee.css">
+</head>
+<body data-roles="hr,head">
+    <header class="header" id="header"></header>
+    <script src="js/common.js"></script>
+
+    <main class="main-content">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <h2 class="page-title" style="margin: 0; border: none; padding: 0;">社員情報詳細照会</h2>
+            <a href="employee-list.html" class="btn btn-outline">← 一覧に戻る</a>
+        </div>
+
+        <p id="not-found" class="error-message" style="display: none;">指定された社員が見つかりません。一覧に戻って選び直してください。</p>
+
+        <div class="profile-grid" id="detail-body" style="display: none;">
+            <!-- 左側：基本情報カード -->
+            <div class="card">
+                <h3 style="margin-top: 0; border-bottom: 1px solid #eee; padding-bottom: 10px; color: #2c3e50;">基本プロフィール</h3>
+
+                <!-- アバター（右下のバッジアイコンで役職を判別可能） -->
+                <div style="position: relative; width: fit-content; margin: 16px auto;">
+                    <div class="profile-avatar" id="d-avatar" style="margin: 0;"></div>
+                    <img id="d-role-img" src="" alt="役職アイコン" style="position: absolute; right: -8px; bottom: -6px; width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: 2px solid #fff; box-shadow: 0 2px 4px rgba(0,0,0,0.2);">
+                </div>
+                <h3 id="d-name" style="text-align: center; margin: 0 0 4px;"></h3>
+                <p id="d-sub" style="text-align: center; color: #6c757d; font-size: 0.85rem; margin: 0 0 20px;"></p>
+
+                <ul class="info-list">
+                    <li class="info-item"><span class="info-label">社員ID</span> <span id="d-id"></span></li>
+                    <li class="info-item"><span class="info-label">所属部署</span> <span id="d-dept"></span></li>
+                    <li class="info-item"><span class="info-label">役職</span> <span id="d-role"></span></li>
+                    <li class="info-item"><span class="info-label">年次</span> <span id="d-year"></span></li>
+                    <li class="info-item"><span class="info-label">メールアドレス</span> <span id="d-email"></span></li>
+                </ul>
+
+                <!-- 編集・削除ボタン（人事担当者のみ表示） -->
+                <div id="d-actions" style="margin-top: 24px; display: flex; gap: 8px;">
+                    <a id="d-edit" href="#" class="btn btn-primary" style="flex: 1; justify-content: center;">編集する</a>
+                    <button type="button" onclick="confirmDelete()" class="btn btn-danger-outline" style="padding: 8px 16px;">削除</button>
+                </div>
+            </div>
+
+            <!-- 右側：スキル・評価・AIレコメンド状況カード -->
+            <div>
+                <div class="card">
+                    <h3 style="margin-top: 0; border-bottom: 1px solid #eee; padding-bottom: 10px; color: #2c3e50;">スキル・評価スコア</h3>
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                        <span style="font-size: 0.9rem; color: #495057; font-weight: bold;">総合評価スコア（平均）:</span>
+                        <strong id="d-score" style="font-size: 1.3rem; color: #0056b3;"></strong>
+                    </div>
+
+                    <h4 style="margin: 16px 0 8px; font-size: 0.95rem; color: #333;">登録済み保有スキル一覧</h4>
+                    <div>
+                        <span class="skill-tag">Java (Lv.2.5)</span>
+                        <span class="skill-tag">HTML/CSS (Lv.3.2)</span>
+                        <span class="skill-tag">SQL基礎 (Lv.2.0)</span>
+                        <span class="skill-tag">基本情報技術者</span>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3 style="margin-top: 0; border-bottom: 1px solid #eee; padding-bottom: 10px; color: #2c3e50;">AI推奨研修・スキルギャップ</h3>
+                    <p style="font-size: 0.9rem; color: #495057; margin-bottom: 12px;">
+                        現在の目標基準に対し、<strong>「データベース応用」</strong>の強化が推奨されています。
+                    </p>
+                    <div style="background-color: #f8f9fa; padding: 14px; border-radius: 6px; border-left: 4px solid #0056b3;">
+                        <strong>【社内研修】実践SQL・DB設計講座</strong>
+                        <p style="font-size: 0.85rem; margin: 4px 0 0; color: #6c757d;">開催日: 2026/11/15 | ステータス: 未受講</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        if (!window.SSS_DENIED) {
+            const EMP_STORE_KEY = 'sss_employees_db';
+            const empId = new URLSearchParams(location.search).get('id') || 'S0001';
+
+            function getEmployees() {
+                let stored = sssGet(EMP_STORE_KEY, null);
+                if (!stored) {
+                    sssSet(EMP_STORE_KEY, SSS_MEMBERS);
+                    return SSS_MEMBERS.slice();
+                }
+                return stored;
+            }
+
+            const emp = getEmployees().find(e => e.id === empId);
+
+            if (!emp) {
+                document.getElementById('not-found').style.display = 'block';
+            } else {
+                document.getElementById('detail-body').style.display = '';
+                const set = (id, text) => { document.getElementById(id).textContent = text; };
+
+                const avatar = document.getElementById('d-avatar');
+                avatar.textContent = emp.name.charAt(0);
+                const roleImg = document.getElementById('d-role-img');
+                roleImg.src = ROLE_ICON[emp.role] || 'img/employee.jpg';
+                roleImg.title = ROLE_NAME[emp.role] || '';
+
+                const deptStr = emp.unit ? `${emp.dept} / ${emp.unit}` : emp.dept;
+                const roleStr = ROLE_NAME[emp.role] || '';
+
+                set('d-name', emp.name);
+                set('d-sub', `${deptStr} / ${roleStr}`);
+                set('d-id', emp.id);
+                set('d-dept', deptStr);
+                set('d-role', roleStr);
+                set('d-year', (Number(emp.year) || 1) + '年目');
+                set('d-email', emp.email || '未登録');
+                set('d-score', emp.score != null ? Number(emp.score).toFixed(1) + ' / 5.0' : '－');
+
+                document.getElementById('d-edit').href = 'employee-edit.html?id=' + encodeURIComponent(emp.id);
+
+                // 人事担当者（hr）以外は編集・削除ボタンを非表示
+                if (sssUser().role !== 'hr') {
+                    document.getElementById('d-actions').style.display = 'none';
+                }
+            }
+
+            function confirmDelete() {
+                if (!emp) return;
+                if (confirm(`社員ID: ${emp.id} 「${emp.name}」 さんの情報を削除しますか？\n※スキル・評価スコアなどの情報も削除されます。`)) {
+                    const next = getEmployees().filter(e => e.id !== emp.id);
+                    sssSet(EMP_STORE_KEY, next);
+                    sssRecordChange('削除', '社員情報', emp.id, emp.name, []);
+                    alert('削除を実行しました。');
+                    window.location.href = 'employee-list.html';
+                }
+            }
+        }
+    </script>
+</body>
+</html>

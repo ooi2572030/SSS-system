@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ja">
+ 
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>受講申請承認 | Skill Support System</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+</head>
+ 
+<body data-roles="head">
+    <header class="header" id="header"></header>
+    <script src="js/common.js"></script>
+ 
+    <!-- メイン -->
+    <main class="main-content">
+        <div class="page-title">
+            <h1>
+                受講申請承認
+            </h1>
+        </div>
+ 
+        <!-- 戻る -->
+        <section class="card">
+            <a href="training-index.html" class="back-link">
+                <i class="fa-solid fa-arrow-left"></i>
+                研修管理メニューへ戻る
+            </a>
+        </section>
+ 
+        <!-- 集計 -->
+        <section class="card">
+            <h2>
+                統計情報
+            </h2>
+ 
+            <div class="statistics-area">
+                <div class="statistics-card">
+                    <h3>
+                        総申請件数
+                    </h3>
+                    <p class="number" id="totalCount">
+                        0
+                    </p>
+                </div>
+ 
+                <div class="statistics-card">
+                    <h3>
+                        申請中件数
+                    </h3>
+                    <p class="number" id="waitingCount">
+                        0
+                    </p>
+                </div>
+ 
+                <div class="statistics-card">
+                    <h3>
+                        却下件数
+                    </h3>
+                    <p class="number" id="rejectCount">
+                        0
+                    </p>
+                </div>
+            </div>
+        </section>
+ 
+        <!-- 検索条件 -->
+        <section class="card">
+            <h2>
+                検索条件
+            </h2>
+ 
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="searchEmpNo">
+                        社員番号
+                    </label>
+                    <input
+                        type="text"
+                        id="searchEmpNo">
+                </div>
+ 
+                <div class="form-group">
+                    <label for="searchStatus">
+                        状態
+                    </label>
+                    <select id="searchStatus">
+                        <option value="">
+                            全て
+                        </option>
+                        <option value="申請中">
+                            申請中
+                        </option>
+                        <option value="承認">
+                            承認
+                        </option>
+                        <option value="却下">
+                            却下
+                        </option>
+                    </select>
+                </div>
+            </div>
+ 
+            <div class="button-group">
+                <button type="button" class="btn-primary" onclick="searchApplications()">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    検索
+                </button>
+            </div>
+        </section>
+ 
+        <!-- 一覧 -->
+        <section class="card">
+            <h2>
+                受講履歴申請一覧
+            </h2>
+ 
+            <div class="table-wrapper">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>申請番号</th>
+                            <th>社員番号</th>
+                            <th>氏名</th>
+                            <th>研修名</th>
+                            <th>受講日</th>
+                            <th>申請日</th>
+                            <th>状態</th>
+                            <th>却下理由</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="applicationList">
+                    </tbody>
+                </table>
+            </div>
+        </section>
+ 
+        <!-- 詳細モーダル -->
+        <div class="modal-bg" id="approvalModal">
+            <div class="modal">
+                <button type="button" class="modal-close" onclick="closeModal()" aria-label="閉じる">&times;</button>
+                <h2>
+                    申請詳細
+                </h2>
+ 
+                <div class="form-group">
+                    <label for="modalEmpNo">社員番号</label>
+                    <input type="text" id="modalEmpNo" readonly>
+                </div>
+ 
+                <div class="form-group">
+                    <label for="modalEmpName">氏名</label>
+                    <input type="text" id="modalEmpName" readonly>
+                </div>
+ 
+                <div class="form-group">
+                    <label for="modalTraining">研修名</label>
+                    <input type="text" id="modalTraining" readonly>
+                </div>
+ 
+                <div class="form-group">
+                    <label for="modalCompleteDate">受講日</label>
+                    <input type="text" id="modalCompleteDate" readonly>
+                </div>
+ 
+                <div class="form-group">
+                    <label for="modalRemark">備考 / 却下理由（却下するときは理由が必須です）</label>
+                    <textarea rows="5" id="modalRemark" placeholder="却下理由を入力..."></textarea>
+                </div>
+ 
+                <p id="modalMessage" class="alert alert-info" style="display:none"></p>
+                <div class="button-group" id="modalActions">
+                    <button type="button" id="btnApprove" class="btn-success" onclick="approve(selectedId)">
+                        <i class="fa-solid fa-circle-check"></i>
+                        承認
+                    </button>
+ 
+                    <button type="button" id="btnReject" class="btn-danger" onclick="reject(selectedId)">
+                        <i class="fa-solid fa-circle-xmark"></i>
+                        却下
+                    </button>
+ 
+                    <button type="button" id="btnCloseModal" class="btn-secondary" onclick="closeModal()">
+                        <i class="fa-solid fa-xmark"></i>
+                        閉じる
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+ 
+    <footer>
+        © 2026 SkillSupportSystem
+    </footer>
+ 
+    <script src="js/storage.js"></script>
+    <script src="js/training-approval.js"></script>
+</body>
+ 
+</html>

@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>部署別スキル保有状況一覧 | Skill Support System</title>
+    <style>
+      .heat td.c {
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+        min-width: 76px;
+      }
+      .legend {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        font-size: 0.75rem;
+        color: #777;
+        margin-top: 12px;
+      }
+      .legend i {
+        display: inline-block;
+        width: 28px;
+        height: 12px;
+      }
+      .rank-row {
+        display: grid;
+        grid-template-columns: 230px 1fr 52px;
+        gap: 10px;
+        align-items: center;
+        font-size: 0.85rem;
+        margin-bottom: 8px;
+      }
+      .seg {
+        display: inline-flex;
+        border: 1px solid #0056b3;
+        border-radius: 6px;
+        overflow: hidden;
+      }
+      .seg button {
+        border: none;
+        background: #fff;
+        color: #0056b3;
+        padding: 9px 16px;
+        cursor: pointer;
+        font-size: 0.85rem;
+        font-family: inherit;
+      }
+      .seg button.on {
+        background: #0056b3;
+        color: #fff;
+      }
+    </style>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+  <body>
+    <header class="header" id="header"></header>
+    <script src="js/common.js"></script>
+
+    <main class="main-content">
+      <div class="breadcrumb">
+        <a href="index.html">ダッシュボード</a> ＞ 部署別分析 ＞
+        部署別スキル保有状況
+      </div>
+      <h2 class="page-title">
+        部署別スキル保有状況一覧<span class="role-tag"
+          >人事担当者・部署責任者</span
+        >
+      </h2>
+      <p class="page-sub">
+        部署（部・課）ごとのスキル・資格の保有状況を確認できます。人材配置や教育計画の立案にご活用ください。
+      </p>
+      <p class="page-sub" id="scope" style="margin-top: -8px"></p>
+
+      <div class="kpi-row" id="kpis"></div>
+
+      <div class="card">
+        <div class="filter-row">
+          <div class="field">
+            <label for="fDept">部署（部）</label
+            ><select id="fDept"></select>
+          </div>
+          <div class="field">
+            <label for="fUnit">課</label
+            ><select id="fUnit"></select>
+          </div>
+          <div class="field">
+            <label for="fCat">スキル分類</label>
+            <select id="fCat">
+              <option value="">すべて</option>
+              <option>技術</option>
+              <option>資格</option>
+              <option>ビジネス</option>
+            </select>
+          </div>
+          <div class="field" style="flex: 0 0 auto">
+            <label>表示</label>
+            <div class="seg">
+              <button data-m="rate" class="on">保有率（%）</button
+              ><button data-m="num">保有人数</button>
+            </div>
+          </div>
+          <div class="field" style="flex: 0 0 auto">
+            <button class="btn btn-secondary" id="reset">条件クリア</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>部署（部・課）× スキル 保有状況</h3>
+        <div class="table-wrap"><table class="data heat" id="tbl"></table></div>
+        <div class="legend">
+          低 <i style="background: #fdecea"></i
+          ><i style="background: #fdeccf"></i><i style="background: #dbe9f8"></i
+          ><i style="background: #9cc3ec"></i
+          ><i style="background: #4f93d8"></i> 高　　※ 保有率 = 保有者数 ÷
+          在籍人数（部の行は課の合計）
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 id="rankTitle">
+          スキル別 保有率（低い順）<span
+            style="font-weight: normal; font-size: 0.8rem; color: #888"
+          >
+            ― 育成の優先度が高いスキル</span
+          >
+        </h3>
+        <div id="rank"></div>
+      </div>
+    </main>
+
+    <script src="js/common.js"></script>
+    <script>
+      if (sssGuard(["hr", "head"])) {
+        var SKILLS = [
+          { name: "Python", cat: "技術" },
+          { name: "Java", cat: "技術" },
+          { name: "SQL", cat: "技術" },
+          { name: "ネットワーク", cat: "技術" },
+          { name: "ITパスポート", cat: "資格" },
+          { name: "基本情報技術者", cat: "資格" },
+          { name: "簿記2級", cat: "資格" },
+          { name: "提案力", cat: "ビジネス" },
+          { name: "プロジェクト管理", cat: "ビジネス" },
+          { name: "コミュニケーション", cat: "ビジネス" },
+        ];
+        // 部ごとの保有率(%) ※デモデータ（部の順は共通の組織データ ORG と同じ）。課の値はここから少しずらして作る
+        var RATE = [
+          [8, 6, 22, 5, 55, 10, 18, 82, 35, 88],
+          [78, 64, 85, 40, 70, 62, 4, 25, 48, 60],
+          [5, 0, 17, 0, 75, 8, 33, 30, 25, 92],
+          [0, 0, 12, 6, 62, 0, 69, 12, 19, 75],
+          [22, 9, 36, 5, 68, 18, 14, 59, 64, 82],
+          [4, 2, 10, 14, 48, 6, 8, 20, 31, 66],
+        ];
+        var me = sssUser(),
+          UNITS = sssUnits(me),
+          mode = "rate";
+        UNITS.forEach(function (x) {
+          x.rate = SKILLS.map(function (s, j) {
+            return sssUnitVal(RATE[x.i][j], x.i, x.k, j);
+          });
+        });
+        var fDept = document.getElementById("fDept"),
+          fUnit = document.getElementById("fUnit"),
+          fCat = document.getElementById("fCat");
+        var initOrg = sssSetupOrgFilter(fDept, fUnit, render);
+        document.getElementById("scope").innerHTML =
+          "閲覧範囲：<b>" +
+          esc(sssScopeLabel(me)) +
+          "</b>（" +
+          esc(ROLE_NAME[me.role]) +
+          "）";
+
+        function color(p) {
+          if (p < 10) return "#fdecea";
+          if (p < 30) return "#fdeccf";
+          if (p < 50) return "#dbe9f8";
+          if (p < 75) return "#9cc3ec";
+          return "#4f93d8";
+        }
+        function cell(p, n) {
+          var num = Math.round((n * p) / 100);
+          return (
+            '<td class="c" style="background:' +
+            color(p) +
+            ";color:" +
+            (p >= 75 ? "#fff" : "#333") +
+            '" title="' +
+            num +
+            "名 / " +
+            n +
+            '名">' +
+            (mode === "rate" ? p + "%" : num + "名") +
+            "</td>"
+          );
+        }
+        function render() {
+          var dept = fDept.value,
+            unit = fUnit.value,
+            cat = fCat.value;
+          var cols = SKILLS.map(function (s, i) {
+            return { s: s, i: i };
+          }).filter(function (c) {
+            return !cat || c.s.cat === cat;
+          });
+          var rows = UNITS.filter(function (x) {
+            return (!dept || x.dept === dept) && (!unit || x.unit === unit);
+          });
+
+          var h =
+            "<thead><tr><th>部署（部／課）</th><th>在籍</th>" +
+            cols
+              .map(function (c) {
+                return (
+                  '<th style="text-align:center">' + esc(c.s.name) + "</th>"
+                );
+              })
+              .join("") +
+            "</tr></thead><tbody>";
+          var depts = [];
+          rows.forEach(function (x) {
+            if (depts.indexOf(x.dept) < 0) depts.push(x.dept);
+          });
+          depts.forEach(function (dn) {
+            var us = rows.filter(function (x) {
+                return x.dept === dn;
+              }),
+              tn = us.reduce(function (a, x) {
+                return a + x.n;
+              }, 0);
+            if (!unit) {
+              // 部の合計行（課を1つに絞り込んだ場合は表示しない）
+              h +=
+                '<tr style="background:#f4f6f9"><td><strong>' +
+                esc(dn) +
+                "（部計）</strong></td><td>" +
+                tn +
+                "名</td>";
+              cols.forEach(function (c) {
+                var holders = us.reduce(function (a, x) {
+                  return a + Math.round((x.n * x.rate[c.i]) / 100);
+                }, 0);
+                h += cell(Math.round((holders / tn) * 100), tn);
+              });
+              h += "</tr>";
+            }
+            us.forEach(function (x) {
+              h +=
+                '<tr><td style="padding-left:28px">' +
+                esc(x.unit) +
+                "</td><td>" +
+                x.n +
+                "名</td>";
+              cols.forEach(function (c) {
+                h += cell(x.rate[c.i], x.n);
+              });
+              h += "</tr>";
+            });
+          });
+          if (!rows.length || !cols.length)
+            h +=
+              '<tr><td colspan="' +
+              (cols.length + 2) +
+              '" style="text-align:center;color:#888;padding:24px">該当するデータがありません</td></tr>';
+          document.getElementById("tbl").innerHTML = h + "</tbody>";
+
+          // 閲覧範囲全体の保有率（部・課の絞り込みには連動しない）
+          var total = UNITS.reduce(function (a, x) {
+            return a + x.n;
+          }, 0);
+          var all = SKILLS.map(function (s, i) {
+            var holders = UNITS.reduce(function (a, x) {
+              return a + Math.round((x.n * x.rate[i]) / 100);
+            }, 0);
+            return {
+              name: s.name,
+              cat: s.cat,
+              p: Math.round((holders / total) * 100),
+            };
+          });
+          var sorted = all.slice().sort(function (a, b) {
+            return a.p - b.p;
+          });
+          document.getElementById("rankTitle").firstChild.textContent =
+            "スキル別 保有率：" + sssScopeLabel(me) + "（低い順）";
+          document.getElementById("rank").innerHTML = sorted
+            .filter(function (a) {
+              return !cat || a.cat === cat;
+            })
+            .map(function (a) {
+              var cls = a.p < 20 ? "bad" : a.p < 40 ? "warn" : "";
+              return (
+                '<div class="rank-row"><span>' +
+                esc(a.name) +
+                ' <span class="badge badge-gray">' +
+                esc(a.cat) +
+                '</span></span><div class="bar ' +
+                cls +
+                '"><i style="width:' +
+                a.p +
+                '%"></i></div><b>' +
+                a.p +
+                "%</b></div>"
+              );
+            })
+            .join("");
+
+          var avg = Math.round(
+            all.reduce(function (a, b) {
+              return a + b.p;
+            }, 0) / all.length,
+          );
+          var lowest = sorted[0],
+            highest = sorted[sorted.length - 1];
+          var nd = sssScopeOrg(me).length;
+          document.getElementById("kpis").innerHTML =
+            '<div class="kpi"><div class="kpi-label">対象部署 / 社員数</div><div class="kpi-value">' +
+            nd +
+            "部 " +
+            UNITS.length +
+            "課 / " +
+            total +
+            "名</div></div>" +
+            '<div class="kpi"><div class="kpi-label">全スキル平均保有率</div><div class="kpi-value">' +
+            avg +
+            "%</div></div>" +
+            '<div class="kpi" style="border-color:#1e7e46"><div class="kpi-label">保有率が最も高いスキル</div><div class="kpi-value" style="font-size:1.2rem">' +
+            esc(highest.name) +
+            " " +
+            highest.p +
+            "%</div></div>" +
+            '<div class="kpi" style="border-color:#c0392b"><div class="kpi-label">保有率が最も低いスキル</div><div class="kpi-value" style="font-size:1.2rem">' +
+            esc(lowest.name) +
+            " " +
+            lowest.p +
+            "%</div></div>";
+        }
+        fCat.addEventListener("change", render);
+        document.querySelectorAll(".seg button").forEach(function (b) {
+          b.addEventListener("click", function () {
+            document.querySelectorAll(".seg button").forEach(function (x) {
+              x.classList.remove("on");
+            });
+            b.classList.add("on");
+            mode = b.dataset.m;
+            render();
+          });
+        });
+        document.getElementById("reset").addEventListener("click", function () {
+          initOrg();
+          fCat.value = "";
+          render();
+        });
+        render();
+      }
+    </script>
+  </body>
+</html>

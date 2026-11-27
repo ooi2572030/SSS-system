@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>評価マスタ管理（小さな目標） | Skill Support System</title>
+    <style>
+        /* タイトル横のページ切替ボタン */
+        .title-link { font-size: 14px; font-weight: normal; margin-left: 16px; padding: 6px 14px; border: 1px solid #0056b3; border-radius: 6px; color: #0056b3; background: #fff; text-decoration: none; vertical-align: middle; }
+        .title-link:hover { background: #0056b3; color: #fff; }
+        a.btn { text-decoration: none; }
+    </style>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-roles="hr">
+    <header class="header" id="header"></header>
+    <script src="js/common.js"></script>
+
+    <main class="main-content">
+        <h2 class="page-title">評価マスタ管理（小さな目標）
+            <a href="skill-evaluation-master.html" data-back class="title-link">← 大きな目標一覧に戻る</a>
+        </h2>
+
+        <!-- 対象の大きな目標・配点 -->
+        <div class="card">
+            <h3 class="section-title">段階的な目標（小さな目標） <span class="admin-badge">人事・管理者向け</span></h3>
+            <p class="goal-title" style="margin-top: 0;" id="sel-title"></p>
+            <div class="summary-row" style="margin-bottom: 14px;">
+                <div class="stat-box">
+                    <div class="stat-label">配点（使用 / 満点）</div>
+                    <div class="stat-value" id="pt-used">-</div>
+                    <div class="progress"><div class="progress-bar" id="pt-bar" style="width: 0%;"></div></div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">残り配点</div>
+                    <div class="stat-value" id="pt-left">-</div>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>できるようになる項目</th>
+                            <th class="num">点数</th>
+                            <th>社員への公開</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="item-rows"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 小さな目標の登録・編集 -->
+        <div class="card">
+            <h3 class="section-title" id="i-form-title">小さな目標を追加</h3>
+            <input type="hidden" id="i-id">
+            <div class="form-inline" style="margin-top: 0;">
+                <input type="text" id="i-label" placeholder="〇〇ができる" style="flex: 1; min-width: 240px;">
+                <input type="number" id="i-points" min="0.1" max="5" step="0.1" placeholder="点数" style="width: 90px;">
+                <label class="note"><input type="checkbox" id="i-public" checked> 社員に公開する</label>
+            </div>
+            <div class="btn-row">
+                <button class="btn btn-outline" id="i-cancel" style="display: none;">キャンセル</button>
+                <button class="btn" id="i-submit">追加</button>
+            </div>
+            <p class="note">点数は0.1刻みで入力します。1つの大きな目標に振れる点数は合計5.0点までです。非公開にした項目は、社員の画面には表示されません。</p>
+        </div>
+
+        <div class="btn-row" style="justify-content: flex-start;">
+            <a href="skill-evaluation-master.html" data-back class="btn btn-outline">← 大きな目標一覧に戻る</a>
+        </div>
+    </main>
+
+    <div class="toast" id="toast"></div>
+
+    <script src="js/skill-common.js"></script>
+    <script src="js/goal-common.js"></script>
+    <script>
+        (function () {
+            const D = GOAL_DATA;
+            const U = GOAL_UTIL;
+            const $ = id => document.getElementById(id);
+            const PUB = on => on
+                ? `<span class="badge badge-done">公開</span>`
+                : `<span class="badge badge-pending">非公開</span>`;
+            const DEL_STYLE = "color: #dc3545; border-color: #dc3545;";
+            const uid = () => "x" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+
+            // 大きな目標画面から ?goal=ID（対象）と &from=ファイル名（戻り先）が渡される
+            const params = new URLSearchParams(location.search);
+            const goalId = params.get("goal");
+            const from = params.get("from");
+            const BACK = /^[\w\-.%]+\.html$/.test(from || "") ? from : "skill-evaluation-master.html";   // 戻り先（直接開いた場合は hyoukamasuta.html）
+            document.querySelectorAll("a[data-back]").forEach(a => a.setAttribute("href", BACK));
+            const goal = D.goals.find(g => g.id === goalId) || null;
+
+            function renderItems() {
+                const hasGoal = !!goal;
+                ["i-label", "i-points", "i-public", "i-submit"].forEach(id => $(id).disabled = !hasGoal);
+
+                if (!hasGoal) {
+                    $("sel-title").innerHTML = `大きな目標が選択されていません。<a href="skill-evaluation-master.html" data-back>大きな目標一覧</a>から選んでください。`;
+                    $("item-rows").innerHTML = "";
+                    $("pt-used").textContent = "-"; $("pt-left").textContent = "-";
+                    $("pt-bar").style.width = "0%";
+                    document.querySelectorAll("a[data-back]").forEach(a => a.setAttribute("href", BACK));
+                    return;
+                }
+                const used = U.total(goal);
+                $("sel-title").textContent = `対象：${goal.year}年目［${goal.job}］${goal.title}`;
+                $("pt-used").textContent = `${used.toFixed(1)} / ${U.MAX_POINTS.toFixed(1)}`;
+                $("pt-left").textContent = U.round1(U.MAX_POINTS - used).toFixed(1);
+                $("pt-bar").style.width = Math.min(100, used / U.MAX_POINTS * 100) + "%";
+
+                $("item-rows").innerHTML = goal.items.length ? goal.items.map(it => `
+                    <tr>
+                        <td>${esc(it.label)}</td>
+                        <td class="num">${it.points.toFixed(1)}</td>
+                        <td>${PUB(it.public)}</td>
+                        <td style="white-space: nowrap;">
+                            <button class="btn btn-small btn-outline" data-itoggle="${it.id}">${it.public ? "非公開にする" : "公開する"}</button>
+                            <button class="btn btn-small btn-outline" data-iedit="${it.id}">編集</button>
+                            <button class="btn btn-small btn-outline" data-idel="${it.id}" style="${DEL_STYLE}">削除</button>
+                        </td>
+                    </tr>`).join("")
+                    : `<tr><td colspan="4" class="note">小さな目標がまだありません</td></tr>`;
+            }
+
+            function resetItemForm() {
+                $("i-id").value = "";
+                $("i-label").value = "";
+                $("i-points").value = "";
+                $("i-public").checked = true;
+                $("i-form-title").textContent = "小さな目標を追加";
+                $("i-submit").textContent = "追加";
+                $("i-cancel").style.display = "none";
+            }
+
+            $("i-submit").addEventListener("click", () => {
+                const label = $("i-label").value.trim();
+                const pts = U.round1(parseFloat($("i-points").value));
+                if (!label) { showToast("できるようになる項目を入力してください"); return; }
+                if (isNaN(pts) || pts < 0.1) { showToast("点数は0.1以上で入力してください"); return; }
+
+                const id = $("i-id").value;
+                const others = goal.items.filter(it => it.id !== id).reduce((s, it) => s + it.points, 0);
+                if (U.round1(others + pts) > U.MAX_POINTS) {
+                    showToast(`合計が${U.MAX_POINTS.toFixed(1)}点を超えます（残り ${U.round1(U.MAX_POINTS - others).toFixed(1)} 点）`);
+                    return;
+                }
+                if (id) {
+                    Object.assign(goal.items.find(it => it.id === id), { label: label, points: pts, public: $("i-public").checked });
+                    showToast("小さな目標を更新しました");
+                } else {
+                    goal.items.push({ id: uid(), label: label, points: pts, public: $("i-public").checked });
+                    showToast("小さな目標を追加しました");
+                }
+                GOAL_STORE.saveGoals();   // 実装時：DBへ保存
+                resetItemForm();
+                renderItems();
+            });
+
+            $("i-cancel").addEventListener("click", resetItemForm);
+
+            $("item-rows").addEventListener("click", e => {
+                const t = e.target;
+                if (t.dataset.itoggle) {
+                    const it = goal.items.find(x => x.id === t.dataset.itoggle);
+                    it.public = !it.public;
+                    GOAL_STORE.saveGoals();
+                    renderItems();
+                } else if (t.dataset.iedit) {
+                    const it = goal.items.find(x => x.id === t.dataset.iedit);
+                    $("i-id").value = it.id;
+                    $("i-label").value = it.label;
+                    $("i-points").value = it.points.toFixed(1);
+                    $("i-public").checked = it.public;
+                    $("i-form-title").textContent = "小さな目標を編集";
+                    $("i-submit").textContent = "更新";
+                    $("i-cancel").style.display = "inline-block";
+                    $("i-form-title").scrollIntoView({ behavior: "smooth", block: "center" });
+                } else if (t.dataset.idel) {
+                    const it = goal.items.find(x => x.id === t.dataset.idel);
+                    if (!confirm(`「${it.label}」を削除しますか？`)) return;
+                    goal.items = goal.items.filter(x => x.id !== it.id);
+                    GOAL_STORE.saveGoals();
+                    renderItems();
+                    showToast("小さな目標を削除しました");
+                }
+            });
+
+            resetItemForm();
+            renderItems();
+        })();
+    </script>
+</body>
+</html>

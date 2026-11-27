@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>マイページ - Skill Support System</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header class="header" id="header"></header>
+    <script src="js/common.js"></script>
+
+    <main class="main-content">
+        <h2 class="page-title">マイページ（個人スキル）</h2>
+
+        <div class="profile-grid">
+            <!-- 左側：基本プロフィール -->
+            <div class="card" style="text-align: center;">
+                <div style="position: relative; width: fit-content; margin: 0 auto 12px;">
+                    <div class="profile-avatar" id="p-avatar" style="margin: 0;">山</div>
+                    <img id="p-role-icon" src="img/employee.jpg" alt="役職" style="position: absolute; right: -6px; bottom: -4px; width: 28px; height: 28px; border-radius: 50%; object-fit: cover; border: 2px solid #fff;">
+                </div>
+                <h3 id="p-name" style="margin: 0 0 8px;">山田 太郎</h3>
+                <p id="p-sub" style="color: #6c757d; margin: 0 0 16px;">開発部 / 2年目</p>
+                
+                <ul class="info-list" style="text-align: left;">
+                    <li class="info-item"><span class="info-label">社員ID</span> <span id="p-id">S0001</span></li>
+                    <li class="info-item"><span class="info-label">所属部署・課</span> <span id="p-dept">開発部 / システム課</span></li>
+                    <li class="info-item"><span class="info-label">メール</span> <span id="p-email">yamada.t@example.com</span></li>
+                    <li class="info-item"><span class="info-label">評価スコア</span> <span id="p-score"><strong>3.8</strong> / 5.0</span></li>
+                </ul>
+            </div>
+
+            <!-- 右側：保有スキル・AI推奨研修 -->
+            <div>
+                <div class="card">
+                    <h3>登録済み保有スキル</h3>
+                    <div>
+                        <span class="skill-tag">Java (Lv.2)</span>
+                        <span class="skill-tag">HTML/CSS (Lv.3)</span>
+                        <span class="skill-tag">SQL基礎 (Lv.2)</span>
+                    </div>
+                    <div style="margin-top: 16px; text-align: right;">
+                        <a href="skill-manage.html" class="btn btn-outline" style="font-size: 0.85rem;">保有スキルを編集・申請する</a>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3>AI推奨研修（不足スキルカバー）</h3>
+                    <p style="font-size: 0.9rem; color: #495057;">
+                        現在の目標基準に対し、<strong>「データベース応用」</strong>の強化が推奨されています。
+                    </p>
+                    <div style="background-color: #f8f9fa; padding: 12px; border-radius: 6px; border-left: 4px solid #0056b3;">
+                        <strong>【社内研修】実践SQL・DB設計講座</strong>
+                        <p style="font-size: 0.85rem; margin: 4px 0 0; color: #6c757d;">開催日: 2026/11/15</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        (function initProfile() {
+            const u = sssUser();
+            const stored = sssGet('sss_employees_db', SSS_MEMBERS);
+            const me = stored.find(x => x.id === u.id) || u;
+
+            document.getElementById('p-avatar').textContent = me.name.charAt(0);
+            document.getElementById('p-role-icon').src = ROLE_ICON[me.role] || 'img/employee.jpg';
+            document.getElementById('p-name').textContent = me.name;
+            const deptStr = me.unit ? `${me.dept} / ${me.unit}` : me.dept;
+            document.getElementById('p-sub').textContent = `${deptStr} / ${me.year || 1}年目`;
+            document.getElementById('p-id').textContent = me.id;
+            document.getElementById('p-dept').textContent = deptStr;
+            document.getElementById('p-email').textContent = me.email || '未登録';
+            document.getElementById('p-score').innerHTML = me.score != null ? `<strong>${Number(me.score).toFixed(1)}</strong> / 5.0` : '－';
+        })();
+    </script>
+</body>
+</html>

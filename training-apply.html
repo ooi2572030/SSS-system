@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ja">
+ 
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>自己受講申請 | Skill Support System</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+</head>
+ 
+<body>
+    <header class="header" id="header"></header>
+    <script src="js/common.js"></script>
+ 
+    <!-- メイン -->
+    <main class="main-content">
+ 
+        <div class="page-title">
+            <h1>
+                自己受講申請
+            </h1>
+        </div>
+ 
+        <!-- 戻る -->
+        <section class="card">
+            <a href="index.html" class="back-link">
+                <i class="fa-solid fa-arrow-left"></i>
+                研修管理メニューへ戻る
+            </a>
+        </section>
+ 
+        <!-- 申請入力 -->
+        <section class="card">
+            <h2>
+                申請情報入力
+            </h2>
+ 
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>社員番号</label>
+                    <input type="text" id="empNo" readonly>
+                </div>
+ 
+                <div class="form-group">
+                    <label>氏名</label>
+                    <input type="text" id="empName" readonly>
+                </div>
+ 
+                <div class="form-group">
+                    <label>研修名</label>
+                    <select id="trainingSelect" onchange="onTrainingChange()">
+                        <option value="">
+                            選択してください
+                        </option>
+                    </select>
+                </div>
+ 
+                <div class="form-group">
+                    <label>受講日（研修マスタの開催日が自動入力されます）</label>
+                    <input type="date" id="completeDate" readonly>
+                </div>
+ 
+                <div class="form-group full-width">
+                    <label>受講方法</label>
+                    <select id="courseType">
+                        <option>社内研修</option>
+                        <option>社外研修</option>
+                        <option>eラーニング</option>
+                    </select>
+                </div>
+            </div>
+ 
+            <div class="form-group">
+                <label>受講内容</label>
+                <textarea rows="5" id="trainingContent" readonly placeholder="研修を選択すると自動入力されます"></textarea>
+            </div>
+
+            <div class="form-group">
+                <label>備考</label>
+                <textarea rows="4" id="remark" placeholder="備考を入力できます"></textarea>
+            </div>
+
+            <div class="button-group">
+                <button type="button" class="btn-primary" onclick="applyTraining()">
+                    <i class="fa-solid fa-paper-plane"></i>
+                    申請
+                </button>
+            </div>
+        </section>
+ 
+        <!-- 一時非表示：申請履歴
+        <section class="card">
+            <h2>
+                申請履歴
+            </h2>
+ 
+            <div class="table-wrapper">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>申請日</th>
+                            <th>研修名</th>
+                            <th>受講日</th>
+                            <th>状態</th>
+                        </tr>
+                    </thead>
+                    <tbody id="applicationHistory">
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        -->
+ 
+        <!-- 注意事項 -->
+        <section class="card">
+            <h2>
+                注意事項
+            </h2>
+            <ul>
+                <li>申請後は部署責任者による承認が必要です。</li>
+                <li>承認後に受講履歴へ反映されます。</li>
+                <li>却下された場合は内容を修正して再申請してください。</li>
+            </ul>
+        </section>
+    </main>
+ 
+    <footer>
+        © 2026 SkillSupportSystem
+    </footer>
+ 
+    <script src="js/storage.js"></script>
+    <script src="js/training-apply.js"></script>
+</body>
+ 
+</html>

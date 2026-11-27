@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>研修情報入力 | Skill Support System</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+</head>
+
+<body data-roles="hr">
+
+    <header class="header" id="header"></header>
+    <script src="js/common.js"></script>
+
+    <main class="main-content">
+        <div class="page-title">
+            <h1>研修情報入力</h1>
+        </div>
+
+        <div class="ohara-back-box">
+            <a href="training-master-list.html" class="btn-success" style="text-decoration:none;">
+                <i class="fa-solid fa-list"></i>
+                検索 / 一覧へ
+            </a>
+        </div>
+
+        <!-- 研修情報入力 -->
+        <section class="card">
+            <h2>研修情報入力</h2>
+
+            <p id="editMode">
+                新規登録モード（研修名は重複不可）
+            </p>
+
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="trainingName">研修名</label>
+                    <input type="text" id="trainingName" placeholder="例：Python基礎実践">
+                </div>
+
+                <div class="form-group">
+                    <label for="trainingCategory">研修区分</label>
+                    <select id="trainingCategory">
+                        <option value="必須">必須</option>
+                        <option value="選択">選択</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="organizer">主催部署</label>
+                    <input type="text" id="organizer" placeholder="例：研修課">
+                </div>
+
+                <div class="form-group">
+                    <label for="trainingDate">開催日（今日以降の日付）</label>
+                    <input type="date" id="trainingDate" min="2026-11-20">
+                </div>
+
+                <div class="form-group">
+                    <label for="trainingPlace">開催場所</label>
+                    <input type="text" id="trainingPlace" placeholder="例：オンライン / 本館3F">
+                </div>
+
+                <div class="form-group">
+                    <label for="capacity">定員</label>
+                    <input type="number" id="capacity" placeholder="例：20">
+                </div>
+
+                <div class="form-group">
+                    <label for="targetUser">対象者</label>
+                    <input type="text" id="targetUser" placeholder="例：入社3年目以内">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="description">研修内容</label>
+                <textarea id="description" rows="5" placeholder="カリキュラム詳細..."></textarea>
+            </div>
+
+            <div class="form-group">
+                <label for="remark">備考</label>
+                <textarea id="remark" rows="4"></textarea>
+            </div>
+
+            <div class="button-group">
+                <button type="button" id="btnAdd" class="btn-primary" onclick="addTraining()">
+                    <i class="fa-solid fa-plus"></i>
+                    登録
+                </button>
+
+                <button type="button" id="btnUpdate" class="btn-success" onclick="updateTraining()" style="display:none;">
+                    <i class="fa-solid fa-pen"></i>
+                    更新
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        © 2026 SkillSupportSystem
+    </footer>
+
+    <script src="js/storage.js"></script>
+    <script src="js/training-master-form.js"></script>
+
+</body>
+
+</html>

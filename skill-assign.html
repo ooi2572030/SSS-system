@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>社員スキル紐付け・評価入力 | Skill Support System</title>
+    <style>
+        /* パンくずリスト */
+        .breadcrumb {
+            font-size: 0.85rem; color: #6c757d; margin-bottom: 15px; display: flex; align-items: center; gap: 8px;
+        }
+        .breadcrumb a { color: #0056b3; text-decoration: none; }
+        .breadcrumb a:hover { text-decoration: underline; }
+
+        /* 検索エリア */
+        .search-grid {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 15px;
+        }
+        .search-item { display: flex; flex-direction: column; gap: 5px; }
+        .search-item label { font-size: 0.85rem; font-weight: bold; color: #555; }
+        .search-item input, .search-item select { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid #ccc; border-radius: 4px; }
+
+        /* ページネーション */
+        .pagination { display: flex; justify-content: center; gap: 5px; margin-top: 15px; }
+        .page-btn { padding: 5px 10px; border: 1px solid #ccc; background: #fff; cursor: pointer; border-radius: 4px; }
+        .page-btn.active { background: #0056b3; color: #fff; border-color: #0056b3; }
+        .emp-table-wrap { max-height: 400px; overflow-y: auto; border: 1px solid #ddd; margin-bottom: 20px; }
+
+        /* モーダル */
+        .modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6); z-index: 1000; justify-content: center; align-items: center;
+        }
+        .modal.active { display: flex; }
+        .modal-content {
+            background: #fff; padding: 24px; border-radius: 8px; width: 90%;
+            max-width: 500px; box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+        }
+
+        /* 差分リスト */
+        .diff-list { margin: 15px 0; padding: 10px; background: #f8f9fa; border-radius: 4px; max-height: 200px; overflow-y: auto; }
+        .diff-item { display: flex; justify-content: space-between; border-bottom: 1px solid #eee; padding: 8px 0; }
+        .diff-item:last-child { border-bottom: none; }
+        .diff-plus { color: #28a745; font-weight: bold; }
+        .diff-minus { color: #dc3545; font-weight: bold; }
+    </style>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-roles="hr,head">
+    <header class="header" id="header"></header>
+    <script src="js/common.js"></script>
+
+    <main class="main-content">
+        <nav class="breadcrumb">
+            <a href="index.html">🏠 ホーム</a> ＞ <span>社員スキル紐付け・評価入力</span>
+        </nav>
+
+        <h2 class="page-title">社員スキル紐付け・評価入力</h2>
+
+        <!-- 検索・一覧エリア -->
+        <div class="card">
+            <h3 class="section-title">🔍 社員検索・選択</h3>
+            <div class="search-grid">
+                <div class="search-item">
+                    <label>社員ID / 名前</label>
+                    <input type="text" id="search-keyword" placeholder="例: S0001 または 山田">
+                </div>
+                <div class="search-item">
+                    <label>部署</label>
+                    <select id="search-dept"><option value="">すべて</option></select>
+                </div>
+                <div class="search-item">
+                    <label>課</label>
+                    <select id="search-unit"><option value="">すべて</option></select>
+                </div>
+                <div class="search-item">
+                    <label>並び替え</label>
+                    <select id="sort-order">
+                        <option value="id_asc">社員ID 昇順</option>
+                        <option value="id_desc">社員ID 降順</option>
+                        <option value="score_desc">総合スコア 高い順</option>
+                    </select>
+                </div>
+            </div>
+            <div style="text-align: right; margin-bottom: 15px;">
+                <button class="btn" style="background: #6c757d; color: white; padding: 8px 24px;" onclick="resetAndSearch()">検索</button>
+            </div>
+
+            <div class="emp-table-wrap">
+                <table class="data-table">
+                    <thead><tr><th>社員ID</th><th>名前</th><th>部署</th><th>課</th><th>年次</th><th>操作</th></tr></thead>
+                    <tbody id="emp-list-body"></tbody>
+                </table>
+            </div>
+            <div class="pagination" id="pagination"></div>
+        </div>
+
+        <!-- 評価・資格入力エリア (初期非表示) -->
+        <div id="evaluation-area" style="display: none;">
+            
+            <!-- スキル評価セクション -->
+            <div class="card" style="margin-top: 20px;">
+                <h3 class="section-title">📝 スキル評価入力： <span id="target-emp-name" style="color: #0056b3;"></span></h3>
+                <div style="background: #e6f0fa; padding: 10px; border-radius: 6px; margin-bottom: 16px; border: 1px solid #b8daff;">
+                    <strong style="font-size: 0.85rem; color: #004085;">【点数の目安】</strong><br>
+                    <span style="font-size: 0.8rem; color: #004085;">1.0: 基礎知識あり / 2.0: 指導のもと作業可能 / 3.0: 独力で業務遂行可能 / 4.0: 他者の指導が可能 / 5.0: 専門家レベル</span>
+                    <hr style="border: 0; border-top: 1px dashed #b8daff; margin: 8px 0;">
+                    <span style="font-size: 0.8rem; color: #004085; font-weight: bold;">※0.5刻みで入力できます。</span>
+                </div>
+                <p style="font-size: 0.85rem; color: #555; margin-bottom: 10px;">「自己申告」は、本人が自己申告画面で提出したレベルです。評価を付けるときの参考にしてください。</p>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead><tr><th>スキル</th><th>分類</th><th>今年の目標</th><th>自己申告</th><th>評価レベル</th></tr></thead>
+                        <tbody id="skill-rows"></tbody>
+                    </table>
+                </div>
+                <div class="btn-row" style="margin-top: 16px; text-align: right;">
+                    <button class="btn" id="confirm-eval" style="background: #28a745; color: #fff; padding: 8px 16px;">評価を確認する</button>
+                </div>
+            </div>
+
+            <!-- 資格の紐付けセクション -->
+            <div class="card" style="margin-top: 20px;">
+                <h3 class="section-title">🎓 資格の紐付け</h3>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead><tr><th>資格名</th><th>状態</th><th>取得年月</th><th>操作</th></tr></thead>
+                        <tbody id="qual-rows"></tbody>
+                    </table>
+                </div>
+                <div style="display: flex; gap: 8px; margin-top: 16px; align-items: center; flex-wrap: wrap;">
+                    <input type="text" id="qual-name-input" placeholder="資格名を入力（マスタにない資格も登録できます）" style="min-width: 280px; padding: 7px 10px; border: 1px solid #ccd3d0; border-radius: 6px; background: #fff;">
+                    <select id="qual-status" style="padding: 7px 10px; border: 1px solid #ccd3d0; border-radius: 6px; background: #fff;">
+                        <option value="取得済">取得済</option><option value="学習中">学習中</option><option value="未取得">未取得</option>
+                    </select>
+                    <button class="btn" id="add-qual" style="padding: 7px 14px; background: #0056b3; color: #fff; border: none; border-radius: 6px; cursor: pointer;">資格を追加</button>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- 差分確認モーダル（スキル評価用） -->
+    <div class="modal" id="diff-modal">
+        <div class="modal-content">
+            <h3 style="margin-top: 0; color: #333;">評価の変更確認</h3>
+            <p style="font-size: 0.9rem; color: #666;">以下の内容で保存しますか？</p>
+            <div class="diff-list" id="diff-list"></div>
+            <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px;">
+                <button class="btn btn-outline" onclick="document.getElementById('diff-modal').classList.remove('active')">キャンセル</button>
+                <button class="btn" style="background: #0056b3; color: #fff;" onclick="saveEvaluation()">確定して保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 資格編集モーダル -->
+    <div id="qual-modal" class="modal">
+        <div class="modal-content">
+            <h3 class="section-title" style="margin-top: 0;">資格の編集</h3>
+            <input type="hidden" id="edit-qual-index">
+            
+            <div style="margin-bottom: 12px;">
+                <label style="display: block; margin-bottom: 4px; font-size: 0.85rem; color: #666;">資格名</label>
+                <div id="edit-qual-name" style="font-weight: bold; font-size: 1.1rem; color: #2c3e50;"></div>
+            </div>
+            <div style="margin-bottom: 12px;">
+                <label style="display: block; margin-bottom: 4px; font-size: 0.85rem; color: #666;">状態</label>
+                <select id="edit-qual-status" style="width: 100%; padding: 8px; border: 1px solid #ccd3d0; border-radius: 6px;">
+                    <option value="取得済">取得済</option><option value="学習中">学習中</option>
+                    <option value="未取得">未取得</option><option value="申請中">申請中</option>
+                </select>
+            </div>
+            <div style="margin-bottom: 24px;">
+                <label style="display: block; margin-bottom: 4px; font-size: 0.85rem; color: #666;">取得年月 (例: 2026-10)</label>
+                <input type="month" id="edit-qual-date" style="width: 100%; padding: 8px; border: 1px solid #ccd3d0; border-radius: 6px;">
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <button class="btn btn-outline" id="btn-delete-qual" style="color: #dc3545; border-color: #dc3545; padding: 6px 12px; border-radius: 4px;">削除する</button>
+                <div style="display: flex; gap: 8px;">
+                    <button class="btn btn-outline" id="btn-close-qual" style="padding: 6px 16px; border-radius: 4px;">キャンセル</button>
+                    <button class="btn" id="btn-save-qual" style="background: #0056b3; color: #fff; border: none; padding: 6px 16px; border-radius: 4px;">更新</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <!-- 共通ダミーデータファイルの読み込み -->
+    
+    <script src="js/skill-common.js"></script>
+    <script>
+        const $ = id => document.getElementById(id);
+        const D = typeof SKILL_DATA !== 'undefined' ? SKILL_DATA : { skills: [], qualifications: [] }; 
+        const BADGE = { "取得済": "badge-done", "学習中": "badge-learning", "未取得": "badge-pending", "申請中": "badge-apply" };
+
+
+
+        // 検索連動用のダミー社員データ生成
+        // 評価入力の対象：自分の閲覧範囲の社員（人事担当者＝全社／部署責任者＝責任者の部署・課）。自分自身は除く
+        const dummyEmployees = SSS_MEMBERS.filter(m => sssInScope(m.dept, m.unit) && m.id !== sssUser().id).map(m => {
+            const e = EMPLOYEES.find(x => x.id === m.id) || {};
+            return { id: m.id, name: m.name, dept: m.dept, unit: m.unit, year: m.year,
+                     skills: JSON.parse(JSON.stringify(e.skills || {})), qualifications: JSON.parse(JSON.stringify(e.qualifications || [])) };
+        });
+        $('search-dept').innerHTML = '<option value="">すべて</option>' + [...new Set(dummyEmployees.map(e => e.dept))].map(d => `<option>${esc(d)}</option>`).join('');
+        $('search-unit').innerHTML = '<option value="">すべて</option>' + [...new Set(dummyEmployees.map(e => e.unit).filter(u => u))].map(u => `<option>${esc(u)}</option>`).join('');
+        let lastDiffs = [];
+
+        let currentEmp = null;
+        let originalSkills = [];
+        let currentPage = 1;
+        const PAGE_SIZE = 10; // 1ページあたりの表示人数
+
+        // ------------------------------------
+        // 社員検索・一覧
+        // ------------------------------------
+        function renderEmployeeList() {
+            const tbody = $('emp-list-body');
+            const kw = $('search-keyword').value.trim().toLowerCase(), dept = $('search-dept').value, unit = $('search-unit').value;
+            const sort = $('sort-order').value;
+            let list = dummyEmployees.filter(e => (!kw || (e.id + e.name).toLowerCase().includes(kw)) && (!dept || e.dept === dept)
+                && (!unit || e.unit === unit));
+            if (sort === 'id_desc') list.sort((a, b) => b.id.localeCompare(a.id));
+            else if (sort === 'score_desc') list.sort((a, b) => empScore(b) - empScore(a));
+            else list.sort((a, b) => a.id.localeCompare(b.id));
+
+            // ページ送り：1ページに10人だけ表示し、残りは次ページへ
+            const totalPages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+            if (currentPage > totalPages) currentPage = totalPages;
+            const pageItems = list.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+            tbody.innerHTML = pageItems.length ? pageItems.map(emp => `
+                <tr>
+                    <td>${esc(emp.id)}</td><td>${esc(emp.name)}</td><td>${esc(emp.dept)}</td><td>${esc(emp.unit || '')}</td><td>${emp.year}年目</td>
+                    <td style="text-align: center;">
+                        <button class="btn" style="padding: 4px 12px; font-size: 0.85rem;" onclick="selectEmployee('${esc(emp.id)}')">選択</button>
+                    </td>
+                </tr>`).join('') : '<tr><td colspan="6" style="text-align:center;color:#666;">該当する社員がいません</td></tr>';
+            renderPagination(totalPages);
+        }
+        // 総合スコア順ソート用（スキルの平均レベル）
+        function empScore(emp) {
+            const vals = Object.values(emp.skills || {});
+            return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
+        }
+        function renderPagination(totalPages) {
+            let html = `<button class="page-btn" ${currentPage === 1 ? 'disabled style="opacity: 0.5;"' : ''} onclick="goPage(${currentPage - 1})">&lt; 前へ</button>`;
+            for (let pg = 1; pg <= totalPages; pg++) {
+                html += `<button class="page-btn ${pg === currentPage ? 'active' : ''}" onclick="goPage(${pg})">${pg}</button>`;
+            }
+            html += `<button class="page-btn" ${currentPage === totalPages ? 'disabled style="opacity: 0.5;"' : ''} onclick="goPage(${currentPage + 1})">次へ &gt;</button>`;
+            $('pagination').innerHTML = html;
+        }
+        function goPage(pg) { currentPage = pg; renderEmployeeList(); }
+        function resetAndSearch() { currentPage = 1; renderEmployeeList(); }
+        renderEmployeeList();
+
+        function selectEmployee(id) {
+            currentEmp = dummyEmployees.find(e => e.id === id);
+            $('target-emp-name').textContent = `ID:${currentEmp.id} ${currentEmp.name} (${currentEmp.dept}${currentEmp.unit ? ' ' + currentEmp.unit : ''})`;
+            $('evaluation-area').style.display = 'block';
+            
+            // 差分の基準は「選択直後のスライダー初期値」。今年の目標は対象社員の年次で計算し、自己申告（本人の申告レベル）を別列で参考表示する
+            originalSkills = D.skills.map(s => ({ ...s, level: currentEmp.skills[s.id] ?? s.level }));
+            const skillRows = $("skill-rows");
+            skillRows.innerHTML = D.skills.map(s => {
+                const v = currentEmp.skills[s.id] ?? s.level;
+                const req = s.req[Math.min(3, Math.max(1, currentEmp.year))] || 0;
+                return `<tr>
+                    <td>${esc(s.name)}</td><td>${esc(s.category)}</td><td class="num">${req.toFixed(1)}</td><td class="num" style="color: #0056b3; font-weight: bold;">${v.toFixed(1)}</td>
+                    <td>
+                        <div class="level-control" style="display: flex; align-items: center; gap: 8px;">
+                            <input type="range" min="0" max="5" step="0.5" value="${v}" data-id="${s.id}" class="eval-range" style="flex: 1;">
+                            <output id="out-eval-${s.id}" style="width: 35px; text-align: right; font-weight: bold;">${v.toFixed(1)}</output>
+                        </div>
+                    </td>
+                </tr>`;
+            }).join("");
+
+            renderQuals();
+            $('evaluation-area').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // スライダー連動
+        $("skill-rows").addEventListener("input", e => {
+            if (e.target.classList.contains("eval-range")) {
+                const val = parseFloat(e.target.value).toFixed(1);
+                $(`out-eval-${e.target.dataset.id}`).textContent = val;
+            }
+        });
+
+        // ------------------------------------
+        // スキル差分確認モーダル
+        // ------------------------------------
+        $("confirm-eval").addEventListener("click", () => {
+            const inputs = document.querySelectorAll(".eval-range");
+            let diffHtml = ""; let hasChanges = false; lastDiffs = [];
+            inputs.forEach(input => {
+                const id = Number(input.dataset.id); const newVal = parseFloat(input.value);
+                const orig = originalSkills.find(s => s.id === id);
+                if (orig && orig.level !== newVal) {
+                    hasChanges = true;
+                    const diff = newVal - orig.level;
+                    lastDiffs.push({ name: orig.name, before: orig.level.toFixed(1), after: newVal.toFixed(1) });
+                    const diffClass = diff > 0 ? "diff-plus" : "diff-minus";
+                    diffHtml += `<div class="diff-item">
+                        <span>${esc(orig.name)}</span>
+                        <span>${orig.level.toFixed(1)} ➔ <strong>${newVal.toFixed(1)}</strong> <span class="${diffClass}">(${diff > 0 ? "+" : ""}${diff.toFixed(1)})</span></span>
+                    </div>`;
+                }
+            });
+            $("diff-list").innerHTML = hasChanges ? diffHtml : `<div style="text-align:center; color:#666;">変更はありません。</div>`;
+            $("diff-modal").classList.add("active");
+        });
+
+        function saveEvaluation() {
+            $("diff-modal").classList.remove("active");
+            if (lastDiffs.length) sssRecordChange("更新", "スキル評価", currentEmp.id, currentEmp.name, lastDiffs);
+            showToast("評価を保存しました");
+        }
+
+        // ------------------------------------
+        // 資格の紐付け・編集・削除
+        // ------------------------------------
+        function renderQuals() {
+            $("qual-rows").innerHTML = currentEmp.qualifications.length
+                ? currentEmp.qualifications.map((q, i) => `
+                    <tr>
+                        <td>${esc(q.name)}</td>
+                        <td><span class="badge ${BADGE[q.status] || "badge-pending"}">${esc(q.status)}</span></td>
+                        <td>${esc(q.acquired || "-")}</td>
+                        <td><button class="btn btn-outline btn-edit-qual" data-index="${i}" style="padding: 4px 10px; font-size: 0.8rem;">編集</button></td>
+                    </tr>`).join("")
+                : `<tr><td colspan="4" style="text-align:center; color:#666;">紐付けられた資格はありません</td></tr>`;
+        }
+
+        $("add-qual").addEventListener("click", () => {
+            const name = $("qual-name-input").value.trim();
+            if (!name) { showToast("資格名を入力してください"); return; }
+            if (currentEmp.qualifications.some(q => q.name === name)) { showToast("この資格はすでにあります"); return; }
+            currentEmp.qualifications.push({ name, status: $("qual-status").value, acquired: null });
+            $("qual-name-input").value = "";
+            renderQuals(); showToast("資格を追加しました");
+        });
+
+        $("qual-rows").addEventListener("click", e => {
+            if (e.target.classList.contains("btn-edit-qual")) {
+                const idx = e.target.dataset.index;
+                const q = currentEmp.qualifications[idx];
+                $("edit-qual-index").value = idx;
+                $("edit-qual-name").textContent = q.name;
+                $("edit-qual-status").value = q.status;
+                $("edit-qual-date").value = q.acquired ? q.acquired.replace('/', '-') : ""; 
+                $("qual-modal").classList.add("active");
+            }
+        });
+
+        $("btn-close-qual").addEventListener("click", () => $("qual-modal").classList.remove("active"));
+
+        $("btn-save-qual").addEventListener("click", () => {
+            const idx = $("edit-qual-index").value;
+            const q = currentEmp.qualifications[idx];
+            q.status = $("edit-qual-status").value;
+            const dateVal = $("edit-qual-date").value;
+            q.acquired = dateVal ? dateVal.replace('-', '/') : null; 
+            $("qual-modal").classList.remove("active");
+            renderQuals(); showToast("資格情報を更新しました");
+        });
+
+        $("btn-delete-qual").addEventListener("click", () => {
+            const idx = $("edit-qual-index").value;
+            if (confirm(`「${currentEmp.qualifications[idx].name}」の紐付けを解除しますか？`)) {
+                currentEmp.qualifications.splice(idx, 1);
+                $("qual-modal").classList.remove("active");
+                renderQuals(); showToast("資格を削除しました");
+            }
+        });
+
+        // ------------------------------------
+        // メニュー開閉
+        // ------------------------------------
+    </script>
+</body>
+</html>

@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>社員情報登録 - Skill Support System</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/employee.css">
+</head>
+<body data-roles="hr">
+    <header class="header" id="header"></header>
+    <script src="js/common.js"></script>
+
+    <main class="main-content">
+        <h2 class="page-title">社員新規登録</h2>
+
+        <div class="card" style="max-width: 800px; margin: 0 auto;">
+            <form action="#" method="post" onsubmit="return handleSubmit(event)">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>社員ID <span class="required-badge">必須</span></label>
+                        <input type="text" id="emp-id" class="form-control" placeholder="例: S0004" required oninput="showFieldError('emp-id', 'emp-id-error', '')">
+                        <span id="emp-id-error" style="display: none; font-size: 0.8rem; color: #dc3545;"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label>氏名 <span class="required-badge">必須</span></label>
+                        <input type="text" id="emp-name" class="form-control" placeholder="例: 佐藤 花子" required>
+                    </div>
+
+                    <div class="form-group full-width">
+                        <label>メールアドレス <span class="required-badge">必須</span></label>
+                        <input type="email" id="emp-email" class="form-control" placeholder="example@company.com" required oninput="showFieldError('emp-email', 'emp-email-error', '')">
+                        <span id="emp-email-error" style="display: none; font-size: 0.8rem; color: #dc3545;"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label>入社年月日 <span class="required-badge">必須</span></label>
+                        <input type="date" id="hire-date" class="form-control" required onchange="updateGrade(); checkHireDate();">
+                        <span id="hire-date-error" style="display: none; font-size: 0.8rem; color: #dc3545;"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label>年次（自動計算）</label>
+                        <input type="text" id="grade" class="form-control" value="入社年月日を入力してください" readonly style="background-color: #e9ecef;">
+                        <span style="font-size: 0.75rem; color: #6c757d; margin-top: 4px;">※4月始まりの年度で計算します。</span>
+                    </div>
+
+                    <div class="form-group">
+                        <label>所属部 <span class="required-badge">必須</span></label>
+                        <input type="text" class="form-control" id="dept" list="dept-list" placeholder="例: 開発部" autocomplete="off" required oninput="onDeptChange()">
+                        <datalist id="dept-list"></datalist>
+                        <span style="font-size: 0.75rem; color: #6c757d;">※新しい部は直接入力。登録済みの部は候補に出ます。</span>
+                    </div>
+
+                    <div class="form-group">
+                        <label>所属課 <span class="required-badge">必須</span></label>
+                        <input type="text" class="form-control" id="unit" list="unit-list" placeholder="例: システム課" autocomplete="off" required oninput="updateManagerWarning()">
+                        <datalist id="unit-list"></datalist>
+                        <span style="font-size: 0.75rem; color: #6c757d;">※新しい課は直接入力。選んだ部の課が候補に出ます。</span>
+                    </div>
+
+                    <div class="form-group">
+                        <label>役職（権限区分） <span class="required-badge">必須</span></label>
+                        <select class="form-select" id="role" required onchange="onRoleChange()">
+                            <option value="">選択してください</option>
+                            <option value="staff">一般社員</option>
+                            <option value="head">部署責任者</option>
+                            <option value="hr">人事担当者</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group full-width" id="manager-org-group" style="display: none;">
+                        <label>責任者にする組織 <span class="required-badge">必須</span></label>
+                        <select class="form-select" id="manager-org" onchange="updateManagerWarning()">
+                            <option value="">選択してください</option>
+                            <option value="dept">その部の責任者</option>
+                            <option value="unit">その課の責任者</option>
+                        </select>
+                        <span id="manager-warning" style="display: none; font-size: 0.85rem; color: #b35900; margin-top: 6px;"></span>
+                    </div>
+                </div>
+
+                <div class="form-actions">
+                    <a href="employee-list.html" class="btn btn-outline">キャンセル</a>
+                    <button type="submit" class="btn btn-primary">登録を実行する</button>
+                </div>
+            </form>
+        </div>
+    </main>
+
+    <script>
+        if (!window.SSS_DENIED) {
+            const EMP_STORE_KEY = 'sss_employees_db';
+            let calculatedYear = 1;
+
+            function getEmployees() {
+                let stored = sssGet(EMP_STORE_KEY, null);
+                if (!stored) {
+                    sssSet(EMP_STORE_KEY, SSS_MEMBERS);
+                    return SSS_MEMBERS.slice();
+                }
+                return stored;
+            }
+
+            function fillDatalist(listId, items) {
+                const el = document.getElementById(listId);
+                el.innerHTML = items.map(v => `<option value="${esc(v)}">`).join('');
+            }
+
+            // 登録済みの部署候補をセット
+            (function initDepts() {
+                const set = new Set(ORG.map(o => o.name));
+                getEmployees().forEach(e => { if (e.dept) set.add(e.dept); });
+                fillDatalist('dept-list', Array.from(set));
+            })();
+
+            function onDeptChange() {
+                const deptName = document.getElementById('dept').value.trim();
+                const set = new Set();
+                const orgDept = ORG.find(o => o.name === deptName);
+                if (orgDept) orgDept.units.forEach(u => set.add(u.name));
+                getEmployees().forEach(e => {
+                    if (e.dept === deptName && e.unit) set.add(e.unit);
+                });
+                fillDatalist('unit-list', Array.from(set));
+                updateManagerWarning();
+            }
+
+            function onRoleChange() {
+                const isHead = document.getElementById('role').value === 'head';
+                document.getElementById('manager-org-group').style.display = isHead ? '' : 'none';
+                document.getElementById('manager-org').required = isHead;
+                if (!isHead) document.getElementById('manager-org').value = '';
+                updateManagerWarning();
+            }
+
+            function updateManagerWarning() {
+                const warning = document.getElementById('manager-warning');
+                const role = document.getElementById('role').value;
+                const orgType = document.getElementById('manager-org').value;
+                const dept = document.getElementById('dept').value.trim();
+                const unit = document.getElementById('unit').value.trim();
+
+                if (role !== 'head' || !orgType || !dept) {
+                    warning.style.display = 'none';
+                    return;
+                }
+                const current = getEmployees().find(e => {
+                    if (e.role !== 'head' || e.dept !== dept) return false;
+                    if (orgType === 'dept') return !e.unit;
+                    if (orgType === 'unit') return e.unit === unit;
+                    return false;
+                });
+                if (current) {
+                    warning.textContent = `※現在の責任者（${current.name}）を置き換えます。`;
+                    warning.style.display = 'block';
+                } else {
+                    warning.style.display = 'none';
+                }
+            }
+
+            function fiscalYear(date) {
+                return date.getMonth() < 3 ? date.getFullYear() - 1 : date.getFullYear();
+            }
+
+            function checkHireDate() {
+                const val = document.getElementById('hire-date').value;
+                if (!val) return true;
+                const selected = new Date(val);
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                if (selected > today) {
+                    showFieldError('hire-date', 'hire-date-error', '未来の日付は選択できません。');
+                    return false;
+                }
+                showFieldError('hire-date', 'hire-date-error', '');
+                return true;
+            }
+
+            function updateGrade() {
+                const val = document.getElementById('hire-date').value;
+                const gradeEl = document.getElementById('grade');
+                if (!val) { gradeEl.value = '入社年月日を入力してください'; return; }
+                if (!checkHireDate()) { gradeEl.value = '-'; return; }
+                calculatedYear = Math.max(1, fiscalYear(new Date()) - fiscalYear(new Date(val)) + 1);
+                gradeEl.value = calculatedYear + '年目';
+            }
+
+            function showFieldError(inputId, errorId, message) {
+                const input = document.getElementById(inputId);
+                const error = document.getElementById(errorId);
+                if (message) {
+                    error.textContent = message;
+                    error.style.display = 'block';
+                    input.style.borderColor = '#dc3545';
+                } else {
+                    error.style.display = 'none';
+                    input.style.borderColor = '';
+                }
+            }
+
+            function handleSubmit(e) {
+                e.preventDefault();
+                if (!checkHireDate()) { document.getElementById('hire-date').focus(); return false; }
+
+                const id = document.getElementById('emp-id').value.trim();
+                const email = document.getElementById('emp-email').value.trim();
+                const list = getEmployees();
+
+                const idDup = list.some(x => x.id === id);
+                const emailDup = list.some(x => (x.email || '').toLowerCase() === email.toLowerCase());
+                showFieldError('emp-id', 'emp-id-error', idDup ? 'この社員IDはすでに登録されています。' : '');
+                showFieldError('emp-email', 'emp-email-error', emailDup ? 'このメールアドレスはすでに登録されています。' : '');
+                if (idDup || emailDup) return false;
+
+                // 登録前確認メッセージ
+                const warning = document.getElementById('manager-warning');
+                let message = 'この内容で社員を登録しますか？';
+                if (warning.style.display !== 'none') message = warning.textContent + '\n' + message;
+                if (!confirm(message)) return false;
+
+                const role = document.getElementById('role').value;
+                const dept = document.getElementById('dept').value.trim();
+                const unitInput = document.getElementById('unit').value.trim();
+                const orgType = document.getElementById('manager-org').value;
+
+                // 部署責任者で「その部の責任者」を選んだ場合は unit を空文字にして部全体管轄にする
+                const savedUnit = (role === 'head' && orgType === 'dept') ? '' : unitInput;
+                const title = role === 'head' ? (orgType === 'dept' ? '部長' : '課長') : '';
+
+                const newEmp = {
+                    id: id,
+                    name: document.getElementById('emp-name').value.trim(),
+                    email: email,
+                    dept: dept,
+                    unit: savedUnit,
+                    role: role,
+                    title: title,
+                    year: calculatedYear,
+                    pw: id, // 初期パスワード
+                    score: null
+                };
+
+                list.push(newEmp);
+                sssSet(EMP_STORE_KEY, list);
+                sssRecordChange('登録', '社員情報', newEmp.id, newEmp.name, [
+                    { name: '所属', before: '', after: `${dept} ${unitInput}` },
+                    { name: '役職', before: '', after: ROLE_NAME[role] }
+                ]);
+
+                alert('社員情報を登録しました。');
+                window.location.href = 'employee-list.html';
+                return false;
+            }
+        }
+    </script>
+</body>
+</html>

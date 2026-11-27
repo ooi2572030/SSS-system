@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ログイン | Skill Support System</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+  <body>
+    <header class="header" id="header"></header>
+    <script src="js/common.js"></script>
+
+    <main class="auth-wrap">
+      <div class="auth-card">
+        <h1>ログイン</h1>
+        <p class="lead">社員IDとパスワードを入力してください</p>
+        <div id="msg" class="alert alert-error" role="alert"></div>
+        <form id="form" novalidate>
+          <div class="field" id="f-id">
+            <label for="empId">社員ID</label>
+            <input
+              type="text"
+              id="empId"
+              autocomplete="username"
+              placeholder="例：A0001"
+              maxlength="20"
+            />
+            <div class="error">社員IDを入力してください</div>
+          </div>
+          <div class="field" id="f-pw">
+            <label for="pw">パスワード</label>
+            <div class="pw-wrap">
+              <input
+                type="password"
+                id="pw"
+                autocomplete="current-password"
+                placeholder="パスワード"
+              />
+              <button type="button" class="pw-toggle" id="toggle">表示</button>
+            </div>
+            <div class="error">パスワードを入力してください</div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">
+            ログイン
+          </button>
+        </form>
+        <div class="auth-links">
+          <a href="password-reset.html">パスワードをお忘れの方はこちら</a>
+        </div>
+        <div class="demo-note">
+          【デモ用アカウント】<br />人事担当者：A0001 / admin123<br />部署責任者（開発部 部長）：B0001 / head123<br />部署責任者（開発部 セキュリティ課 課長）：B0002 / head123<br />一般社員（開発部 システム課）：S0001 / staff123<br />一般社員：S0002（開発部）・S0003（営業部）/ staff123
+        </div>
+      </div>
+    </main>
+
+    <script src="js/common.js"></script>
+    <script>
+            var fails = 0;
+      document.getElementById("toggle").addEventListener("click", function () {
+        var pw = document.getElementById("pw");
+        var show = pw.type === "password";
+        pw.type = show ? "text" : "password";
+        this.textContent = show ? "隠す" : "表示";
+      });
+      document.getElementById("form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var id = document.getElementById("empId").value.trim(),
+          pw = document.getElementById("pw").value;
+        var msg = document.getElementById("msg");
+        msg.classList.remove("show");
+        document.getElementById("f-id").classList.toggle("invalid", !id);
+        document.getElementById("f-pw").classList.toggle("invalid", !pw);
+        if (!id || !pw) return;
+        var a = sssMember(id.toUpperCase());   // 社員マスタ（js/common.js）
+        if (!a || a.pw !== pw) {
+          fails++;
+          sssLog('error', 'ログイン失敗（' + id.toUpperCase() + '）', { id: id.toUpperCase(), name: a ? a.name : '（不明）' });
+          msg.textContent =
+            fails >= 5
+              ? "ログインに5回失敗しました。パスワード再設定をお試しください。"
+              : "社員IDまたはパスワードが正しくありません。（失敗 " +
+                fails +
+                "回）";
+          msg.className = "alert alert-error show";
+          return;
+        }
+        sssLogin(a.id);
+        msg.textContent = "ログインしました。ホームへ移動します…";
+        msg.className = "alert alert-success show";
+        setTimeout(function () {
+          location.href = "index.html";
+        }, 800);
+      });
+    </script>
+  </body>
+</html>

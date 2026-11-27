@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>目標・評価ポイント照会 | Skill Support System</title>
+    <style>
+      /* 承認フロー用の追加スタイル */
+      .badge-pending-item {
+        background: #fff3cd;
+        color: #856404;
+      }
+      .badge-partial {
+        background: #ffe5cc;
+        color: #8a4b00;
+      }
+      .badge-approved {
+        background: #d4edda;
+        color: #155724;
+      }
+      .badge-rejected {
+        background: #f8d7da;
+        color: #721c24;
+      }
+      .item-state {
+        margin-left: 8px;
+        font-size: 12px;
+        padding: 2px 8px;
+        border-radius: 10px;
+      }
+      .partial-note {
+        color: #8a4b00;
+      }
+      .reject-note {
+        display: block;
+        margin: 2px 0 0 28px;
+        font-size: 12px;
+        color: #dc3545;
+      }
+      .link-btn {
+        background: none;
+        border: none;
+        color: #0056b3;
+        cursor: pointer;
+        font-size: 12px;
+        margin-left: 8px;
+        text-decoration: underline;
+      }
+    </style>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+  <body>
+    <header class="header" id="header"></header>
+    <script src="js/common.js"></script>
+
+    <main class="main-content">
+      <h2 class="page-title">目標・評価ポイント照会</h2>
+
+      <!-- スコアのサマリー -->
+      <div class="card">
+        <h3 class="section-title">あなたの評価スコア</h3>
+        <div class="summary-row">
+          <div class="stat-box">
+            <div class="stat-label">
+              <span id="year-label"></span>のスコア（承認済のみ）
+            </div>
+            <div class="stat-value" id="score-now">-</div>
+            <div class="progress">
+              <div class="progress-bar" id="score-bar" style="width: 0%"></div>
+            </div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">3年間の合計（15.0点満点）</div>
+            <div class="stat-value" id="score-total">-</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">承認済の項目</div>
+            <div class="stat-value" id="done-count">-</div>
+          </div>
+        </div>
+        <p class="note" id="score-detail"></p>
+      </div>
+
+      <!-- 絞り込み -->
+      <div class="card">
+        <h3 class="section-title">絞り込み条件</h3>
+        <div class="form-inline" style="margin-top: 0">
+          <select id="f-year">
+            <option value="">すべての年次</option>
+            <option value="1">1年目</option>
+            <option value="2">2年目</option>
+            <option value="3">3年目</option>
+          </select>
+          <select id="f-status">
+            <option value="">すべての達成状況</option>
+            <option value="未達成">未達成</option>
+            <option value="一部達成">一部達成</option>
+            <option value="達成済">達成済</option>
+            <option value="承認待ち">承認待ちあり</option>
+          </select>
+          <input
+            type="text"
+            id="f-keyword"
+            placeholder="目標名・項目名で検索"
+            style="flex: 1; min-width: 200px"
+          />
+          <button class="btn btn-outline" id="f-reset">条件をクリア</button>
+        </div>
+        <p class="note" id="result-count"></p>
+      </div>
+
+      <!-- 評価ポイント一覧 + 自己申告（送信） -->
+      <div class="card">
+        <h3 class="section-title">
+          評価ポイント（できるようになった項目にチェック）
+        </h3>
+        <p class="note">
+          「ここができると評価される」項目の一覧です。できるようになったらチェックして送信してください。<strong>管理者が確認・承認すると完了</strong>となり、スコアに反映されます。一部だけできている場合は「一部承認」となり、その分の点数が先に付きます。
+        </p>
+        <div id="goal-list"></div>
+        <div class="btn-row" style="align-items: center">
+          <span
+            class="note"
+            id="dirty"
+            style="margin: 0; color: #dc3545"
+          ></span>
+          <button class="btn" id="save-checks">承認者へ確認を依頼する</button>
+        </div>
+      </div>
+    </main>
+
+    <div class="toast" id="toast"></div>
+
+    <script src="js/skill-common.js"></script>
+    <script src="js/goal-common.js"></script>
+    <script>
+      (function () {
+        const D = GOAL_DATA;
+        const U = GOAL_UTIL;
+        const user = SKILL_DATA.user;
+        const $ = (id) => document.getElementById(id);
+        const myKey = user.id ?? user.name;
+
+        // 申請1件 = { id, userId, userName, goalTitle, itemId, itemLabel, points,
+        //             status: "pending"(承認待ち) | "approved"(承認済) | "partial"(一部承認) | "rejected"(差戻し),
+        //             awarded: 付与点数（一部承認のとき。その項目の合計点）,
+        //             requestedAt, reviewedBy, reviewedAt, comment }
+        D.requests = D.requests || [];
+        const myRequests = () => D.requests.filter((r) => r.userId === myKey);
+        const latestReq = (id) => {
+          const list = myRequests().filter((r) => r.itemId === id);
+          return list.length ? list[list.length - 1] : null;
+        };
+        const persist = () => {
+          // 実装時：申請の保存（Ajax / POST）
+          if (typeof GOAL_STORE !== "undefined" && GOAL_STORE.saveRequests)
+            GOAL_STORE.saveRequests();
+        };
+
+        const goals = U.visibleGoals(user);
+
+        // 満点で「承認済」の項目（既存の D.checks は承認済として扱う）
+        function approvedMap() {
+          const m = { ...D.checks };
+          myRequests().forEach((r) => {
+            if (r.status === "approved") m[r.itemId] = true;
+          });
+          return m;
+        }
+        function pendingMap() {
+          const m = {};
+          myRequests().forEach((r) => {
+            if (r.status === "pending") m[r.itemId] = true;
+          });
+          return m;
+        }
+
+        // ===== 点数の計算（承認済は満点、一部承認は付与点数）=====
+        const partialPts = (it) =>
+          myRequests()
+            .filter((r) => r.itemId === it.id && r.status === "partial")
+            .reduce((m, r) => Math.max(m, Number(r.awarded) || 0), 0);
+        const earnedItem = (it, ap) =>
+          ap[it.id] ? it.points : Math.min(partialPts(it), it.points);
+        const earnedGoal = (g, ap) =>
+          U.round1(g.items.reduce((s, it) => s + earnedItem(it, ap), 0));
+        const yearScore = (y, ap) => {
+          const gs = goals.filter((g) => g.year === y);
+          return gs.length
+            ? U.round1(
+                gs.reduce((s, g) => s + earnedGoal(g, ap), 0) / gs.length,
+              )
+            : 0;
+        };
+        function goalStatus(g, ap) {
+          const e = earnedGoal(g, ap),
+            t = U.total(g),
+            base = U.status(g, ap);
+          if (e <= 0)
+            return {
+              label: "未達成",
+              cls: base.label === "未達成" ? base.cls : "",
+            };
+          if (e >= t)
+            return {
+              label: "達成済",
+              cls: base.label === "達成済" ? base.cls : "badge-done",
+            };
+          return {
+            label: "一部達成",
+            cls: base.label === "一部達成" ? base.cls : "badge-pending",
+          };
+        }
+
+        let draft = {}; // まだ送信していないチェック
+
+        const norm = (s) =>
+          String(s)
+            .normalize("NFKC")
+            .toLowerCase()
+            .replace(/[\u30a1-\u30f6]/g, (c) =>
+              String.fromCharCode(c.charCodeAt(0) - 0x60),
+            );
+
+        $("year-label").textContent = user.year + "年目";
+        $("f-year").value = String(user.year);
+
+        const dirty = () => Object.keys(draft).length > 0;
+
+        function renderSummary() {
+          const ap = approvedMap();
+          const now = yearScore(user.year, ap);
+          const total = [1, 2, 3].reduce((s, y) => s + yearScore(y, ap), 0);
+          $("score-now").textContent = now.toFixed(1) + " / 5.0";
+          $("score-bar").style.width = (now / U.MAX_POINTS) * 100 + "%";
+          $("score-total").textContent = U.round1(total).toFixed(1) + " / 15.0";
+          const items = goals.flatMap((g) => g.items);
+          const pend = pendingMap();
+          const pendCount = items.filter((it) => pend[it.id]).length;
+          const partCount = items.filter(
+            (it) => !ap[it.id] && partialPts(it) > 0,
+          ).length;
+          $("done-count").textContent =
+            items.filter((it) => ap[it.id]).length +
+            " / " +
+            items.length +
+            "件";
+          $("score-detail").textContent =
+            "年次スコアは、承認者（人事担当者・部署責任者）が承認した点数（一部承認の場合は付与された点数）をもとに計算されます。" +
+            [1, 2, 3]
+              .map((y) => `${y}年目 ${yearScore(y, ap).toFixed(1)}`)
+              .join(" ／ ") +
+            (pendCount ? `　（承認待ち ${pendCount}件）` : "") +
+            (partCount ? `　（一部承認 ${partCount}件）` : "");
+          $("dirty").textContent = dirty()
+            ? `※ 未送信のチェックが ${Object.keys(draft).length} 件あります`
+            : "";
+          $("save-checks").disabled = !dirty();
+        }
+
+        function itemState(it) {
+          const ap = approvedMap();
+          if (ap[it.id])
+            return {
+              key: "approved",
+              label: "承認済",
+              cls: "badge-approved",
+              locked: true,
+              checked: true,
+            };
+          const r = latestReq(it.id);
+          if (r && r.status === "pending")
+            return {
+              key: "pending",
+              label: "承認待ち",
+              cls: "badge-pending-item",
+              locked: true,
+              checked: true,
+              req: r,
+            };
+          const got = partialPts(it);
+          if (got > 0) {
+            const last = latestReq(it.id);
+            return {
+              key: "partial",
+              label: `一部承認 ${got.toFixed(1)} / ${it.points.toFixed(1)}点`,
+              cls: "badge-partial",
+              locked: false,
+              checked: !!draft[it.id],
+              req: last,
+            };
+          }
+          if (r && r.status === "rejected")
+            return {
+              key: "rejected",
+              label: "差戻し",
+              cls: "badge-rejected",
+              locked: false,
+              checked: !!draft[it.id],
+              req: r,
+            };
+          return {
+            key: "none",
+            label: "",
+            cls: "",
+            locked: false,
+            checked: !!draft[it.id],
+          };
+        }
+
+        function renderList() {
+          const y = $("f-year").value;
+          const st = $("f-status").value;
+          const words = norm($("f-keyword").value).split(/\s+/).filter(Boolean);
+          const ap = approvedMap();
+          const pend = pendingMap();
+
+          const list = goals.filter((g) => {
+            if (y && g.year !== Number(y)) return false;
+            if (st === "承認待ち") {
+              if (!g.items.some((it) => pend[it.id])) return false;
+            } else if (st && goalStatus(g, ap).label !== st) return false;
+            const text = norm(
+              [g.title, ...g.items.map((it) => it.label)].join(" "),
+            );
+            return words.every((w) => text.includes(w));
+          });
+
+          $("result-count").textContent =
+            `${list.length} 件 / 全 ${goals.length} 件`;
+
+          $("goal-list").innerHTML = list.length
+            ? list
+                .map((g) => {
+                  const s = goalStatus(g, ap);
+                  const got = earnedGoal(g, ap);
+                  const tot = U.total(g);
+                  const pendPts = g.items
+                    .filter((it) => pend[it.id] && !ap[it.id])
+                    .reduce((a, it) => a + it.points, 0);
+                  return `
+                        <h4 class="goal-title">${g.year}年目：${esc(g.title)}
+                            <span class="badge ${s.cls}">${s.label}</span></h4>
+                        <div class="progress"><div class="progress-bar" style="width: ${tot ? (got / tot) * 100 : 0}%;"></div></div>
+                        <p class="note">獲得 ${got.toFixed(1)} / ${tot.toFixed(1)} 点${pendPts ? `（承認待ち +${pendPts.toFixed(1)}点）` : ""}</p>
+                        <ul class="checklist" style="padding: 0; margin: 0;">
+                            ${g.items
+                              .map((it) => {
+                                const s2 = itemState(it);
+                                return `
+                                <li>
+                                    <label>
+                                        <input type="checkbox" data-id="${it.id}" ${s2.checked ? "checked" : ""} ${s2.locked ? "disabled" : ""}>
+                                        ${esc(it.label)}
+                                        ${s2.label ? `<span class="item-state ${s2.cls}">${s2.label}</span>` : ""}
+                                        <span class="point">+${it.points.toFixed(1)}点</span>
+                                    </label>
+                                    ${s2.key === "pending" ? `<button class="link-btn" data-withdraw="${s2.req.id}">申請を取り下げる</button>` : ""}
+                                    ${s2.key === "partial" ? `<span class="reject-note partial-note">管理者コメント：${esc(s2.req.comment || "（なし）")}<br>※ 残りの点数分ができたら、もう一度チェックして依頼できます（減点にはなりません）</span>` : ""}
+                                    ${s2.key === "rejected" ? `<span class="reject-note">管理者コメント：${esc(s2.req.comment || "（なし）")}<br>※ 内容を確認して再度チェックし、送信できます（減点にはなりません）</span>` : ""}
+                                </li>`;
+                              })
+                              .join("")}
+                        </ul>`;
+                })
+                .join("")
+            : `<p class="note">条件に一致する評価ポイントはありません。</p>`;
+        }
+
+        $("goal-list").addEventListener("change", (e) => {
+          const cb = e.target;
+          if (cb.type !== "checkbox" || cb.disabled) return;
+          if (cb.checked) draft[cb.dataset.id] = true;
+          else delete draft[cb.dataset.id];
+          renderSummary();
+          renderList();
+        });
+
+        $("goal-list").addEventListener("click", (e) => {
+          const id = e.target.dataset.withdraw;
+          if (!id) return;
+          D.requests = D.requests.filter((r) => r.id !== id);
+          persist();
+          renderAll();
+          showToast("申請を取り下げました");
+        });
+
+        // 送信（承認依頼）
+        $("save-checks").addEventListener("click", () => {
+          const ids = Object.keys(draft);
+          if (!ids.length) return;
+          const byId = {};
+          goals.forEach((g) =>
+            g.items.forEach((it) => {
+              byId[it.id] = { g, it };
+            }),
+          );
+          const now = new Date().toLocaleDateString("ja-JP");
+          ids.forEach((id) => {
+            const { g, it } = byId[id];
+            D.requests.push({
+              id: "req_" + Date.now() + "_" + id,
+              userId: myKey,
+              userName: user.name,
+              userDept: user.department,
+              userUnit: user.unit,
+              goalTitle: `${g.year}年目：${g.title}`,
+              itemId: id,
+              itemLabel: it.label,
+              points: it.points,
+              status: "pending",
+              awarded: 0,
+              requestedAt: now,
+              comment: "",
+            });
+          });
+          draft = {};
+          persist();
+          renderAll();
+          showToast("承認者へ確認を依頼しました");
+        });
+
+        function renderAll() {
+          renderSummary();
+          renderList();
+        }
+
+        ["f-year", "f-status"].forEach((id) =>
+          $(id).addEventListener("change", renderList),
+        );
+        $("f-keyword").addEventListener("input", renderList);
+        $("f-reset").addEventListener("click", () => {
+          $("f-year").value = String(user.year);
+          $("f-status").value = "";
+          $("f-keyword").value = "";
+          renderList();
+        });
+
+        window.addEventListener("beforeunload", (e) => {
+          if (dirty()) e.preventDefault();
+        });
+
+        renderAll();
+      })();
+    </script>
+  </body>
+</html>

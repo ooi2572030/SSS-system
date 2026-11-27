@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ja">
+ 
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>自己受講状況照会 | Skill Support System</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+</head>
+ 
+<body>
+    <header class="header" id="header"></header>
+    <script src="js/common.js"></script>
+   
+ 
+    <main class="main-content">
+        <div class="page-title">
+            <h1>自己受講状況照会</h1>
+        </div>
+ 
+        <section class="card">
+            <a href="training-index.html" class="back-link">
+                <i class="fa-solid fa-arrow-left"></i> 研修管理メニューへ戻る
+            </a>
+        </section>
+ 
+        <!-- 基本情報（検索用入力欄） -->
+        <section class="card">
+            <h2>基本情報（ログイン中のあなた）</h2>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>社員番号</label>
+                    <input type="text" id="searchEmpNo" readonly>
+                </div>
+                <div class="form-group">
+                    <label>氏名</label>
+                    <input type="text" id="searchEmpName" readonly>
+                </div>
+            </div>
+        </section>
+ 
+        <!-- 受講履歴 -->
+        <section class="card">
+            <h2>受講履歴</h2>
+            <div class="table-wrapper">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>研修名</th>
+                            <th>受講日</th>
+                            <th>状態</th>
+                            <th>却下理由</th>
+                        </tr>
+                    </thead>
+                    <tbody id="myStatusList">
+                    </tbody>
+                </table>
+            </div>
+        </section>
+ 
+        <!-- 受講状況集計 -->
+        <section class="card">
+            <h2>受講状況集計</h2>
+            <div class="statistics-area">
+                <div class="statistics-card">
+                    <h3>受講済</h3>
+                    <p class="number" id="completedCount">0</p>
+                </div>
+                <div class="statistics-card">
+                    <h3>申請中</h3>
+                    <p class="number" id="pendingCount">0</p>
+                </div>
+                <div class="statistics-card">
+                    <h3>却下</h3>
+                    <p class="number" id="rejectedCount">0</p>
+                </div>
+            </div>
+        </section>
+ 
+        <!-- お知らせ -->
+        <section class="card">
+            <h2>お知らせ</h2>
+            <ul>
+                <li>受講履歴は、部署責任者の承認後に反映されます。</li>
+                <li>却下された場合は、却下理由を確認の上、再申請してください。</li>
+                <li>不明点は研修担当者へお問い合わせください。</li>
+            </ul>
+        </section>
+    </main>
+ 
+    <footer>
+        © 2026 SkillSupportSystem
+    </footer>
+ 
+    <script src="js/storage.js"></script>
+   
+    <script src="js/training-my-status.js"></script>
+</body>
+</html>

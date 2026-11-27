@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ja">
+ 
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>全社員受講状況照会 | Skill Support System</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+</head>
+ 
+<body data-roles="hr,head">
+    <header class="header" id="header"></header>
+    <script src="js/common.js"></script>
+ 
+    <!-- メイン -->
+    <main class="main-content">
+        <div class="page-title">
+            <h1>
+                全社員受講状況照会
+            </h1>
+        </div>
+ 
+        <!-- 戻る -->
+        <section class="card">
+            <a href="training-index.html" class="back-link">
+                <i class="fa-solid fa-arrow-left"></i>
+                研修管理メニューへ戻る
+            </a>
+        </section>
+ 
+        <!-- 検索条件 -->
+        <section class="card">
+            <h2>
+                検索条件
+            </h2>
+ 
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="searchEmpNo">社員番号</label>
+                    <input
+                        type="text"
+                        id="searchEmpNo"
+                        placeholder="社員番号">
+                </div>
+ 
+                <div class="form-group">
+                    <label for="searchEmpName">社員名</label>
+                    <input
+                        type="text"
+                        id="searchEmpName"
+                        placeholder="社員名">
+                </div>
+ 
+                <div class="form-group">
+                    <label for="searchTraining">研修名</label>
+                    <input
+                        type="text"
+                        id="searchTraining"
+                        placeholder="研修名">
+                </div>
+ 
+                <div class="form-group">
+                    <label for="searchStatus">受講状態</label>
+                    <select id="searchStatus">
+                        <option value="">
+                            全て
+                        </option>
+                        <option value="受講済">
+                            受講済
+                        </option>
+                        <option value="申請中">
+                            申請中
+                        </option>
+                        <option value="却下">
+                            却下
+                        </option>
+                    </select>
+                </div>
+            </div>
+ 
+            <div class="button-group">
+                <button
+                    class="btn-primary"
+                    onclick="searchHistory()">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    検索
+                </button>
+ 
+                <button
+                    class="btn-secondary"
+                    onclick="loadStatus()">
+                    <i class="fa-solid fa-rotate"></i>
+                    クリア
+                </button>
+            </div>
+        </section>
+ 
+        <!-- 集計情報（一覧の上の位置に移動しました） -->
+        <section class="card">
+            <h2>
+                集計情報
+            </h2>
+ 
+            <div class="statistics-area">
+                <div class="statistics-card">
+                    <h3>
+                        受講済
+                    </h3>
+                    <p class="number" id="completedCount">
+                        0
+                    </p>
+                </div>
+ 
+                <div class="statistics-card">
+                    <h3>
+                        申請中
+                    </h3>
+                    <p class="number" id="pendingCount">
+                        0
+                    </p>
+                </div>
+ 
+                <div class="statistics-card">
+                    <h3>
+                        却下
+                    </h3>
+                    <p class="number" id="rejectedCount">
+                        0
+                    </p>
+                </div>
+            </div>
+        </section>
+ 
+        <!-- 受講状況一覧 -->
+        <section class="card">
+            <h2>
+                受講状況一覧
+            </h2>
+ 
+            <div class="table-wrapper">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>社員番号</th>
+                            <th>社員名</th>
+                            <th>研修名</th>
+                            <th>受講日</th>
+                            <th>状態</th>
+                        </tr>
+                    </thead>
+                    <tbody id="statusList">
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+ 
+    <footer>
+        © 2026 SkillSupportSystem
+    </footer>
+ 
+    <script src="js/storage.js"></script>
+    <script src="js/training-status.js"></script>
+</body>
+ 
+</html>
+ 

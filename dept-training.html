@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>部署別研修受講率一覧 | Skill Support System</title>
+    <style>
+      .heat td.c {
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+      }
+      .rate-cell {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 200px;
+      }
+      .rate-cell .bar {
+        flex: 1;
+      }
+      .rate-cell b {
+        width: 48px;
+        text-align: right;
+      }
+    </style>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+  <body>
+    <header class="header" id="header"></header>
+    <script src="js/common.js"></script>
+
+    <main class="main-content">
+      <div class="breadcrumb">
+        <a href="index.html">ダッシュボード</a> ＞ 部署別分析 ＞
+        部署別研修受講率
+      </div>
+      <h2 class="page-title">
+        部署別研修受講率一覧<span class="role-tag">人事担当者・部署責任者</span>
+      </h2>
+      <p class="page-sub">
+        部署（部・課）ごとの研修受講率を確認できます。受講率が低い課は「要フォロー」として表示されます。
+      </p>
+      <p class="page-sub" id="scope" style="margin-top: -8px"></p>
+
+      <div class="kpi-row" id="kpis"></div>
+
+      <div class="card">
+        <div class="filter-row">
+          <div class="field">
+            <label for="fYear">対象年度</label>
+            <select id="fYear">
+              <option value="2026">2026年度</option>
+              <option value="2025">2025年度</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="fDept">部署（部）</label
+            ><select id="fDept"></select>
+          </div>
+          <div class="field">
+            <label for="fUnit">課</label
+            ><select id="fUnit"></select>
+          </div>
+          <div class="field">
+            <label for="fTr">研修</label
+            ><select id="fTr"></select>
+          </div>
+          <div class="field">
+            <label for="fSort">並び順</label>
+            <select id="fSort">
+              <option value="dept">部署順</option>
+              <option value="desc">受講率が高い順</option>
+              <option value="asc">受講率が低い順</option>
+            </select>
+          </div>
+          <div class="field" style="flex: 0 0 auto">
+            <button class="btn btn-secondary" id="reset">条件クリア</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 id="t1">部署別 受講率</h3>
+        <div class="table-wrap"><table class="data" id="tbl"></table></div>
+      </div>
+
+      <div class="card">
+        <h3>研修別 受講率（部署（部・課）× 研修）</h3>
+        <div class="table-wrap">
+          <table class="data heat" id="tbl2"></table>
+        </div>
+      </div>
+    </main>
+
+    <script src="js/common.js"></script>
+    <script>
+      if (sssGuard(["hr", "head"])) {
+        var TRAININGS = [
+          "新入社員研修",
+          "情報セキュリティ研修",
+          "コンプライアンス研修",
+          "ビジネスマナー研修",
+          "Python基礎研修",
+        ];
+        // 部ごとの受講率(%) 年度別 ※デモデータ（部の順は共通の組織データ ORG と同じ）。課の値はここから少しずらして作る
+        var DATA = {
+          2026: [
+            [92, 88, 84, 90, 12],
+            [95, 97, 90, 72, 86],
+            [100, 92, 100, 92, 17],
+            [94, 81, 75, 88, 6],
+            [91, 86, 82, 77, 41],
+            [78, 58, 52, 64, 8],
+          ],
+          2025: [
+            [90, 94, 91, 88, 8],
+            [96, 98, 94, 70, 80],
+            [100, 100, 100, 92, 8],
+            [94, 90, 88, 94, 0],
+            [86, 90, 86, 82, 32],
+            [74, 66, 60, 66, 4],
+          ],
+        };
+        var me = sssUser(),
+          UNITS = sssUnits(me);
+        var fYear = document.getElementById("fYear"),
+          fTr = document.getElementById("fTr"),
+          fSort = document.getElementById("fSort");
+        var fDept = document.getElementById("fDept"),
+          fUnit = document.getElementById("fUnit");
+        fTr.innerHTML =
+          '<option value="">全研修（平均）</option>' +
+          TRAININGS.map(function (t, i) {
+            return '<option value="' + i + '">' + esc(t) + "</option>";
+          }).join("");
+        var initOrg = sssSetupOrgFilter(fDept, fUnit, render);
+        var sc = sssScopeLabel(me);
+        document.getElementById("scope").innerHTML =
+          "閲覧範囲：<b>" + esc(sc) + "</b>（" + esc(ROLE_NAME[me.role]) + "）";
+
+        function color(p) {
+          return p < 40
+            ? "#fdecea"
+            : p < 60
+              ? "#fdeccf"
+              : p < 80
+                ? "#dbe9f8"
+                : p < 90
+                  ? "#9cc3ec"
+                  : "#4f93d8";
+        }
+        function avg(a) {
+          return Math.round(
+            a.reduce(function (x, y) {
+              return x + y;
+            }, 0) / a.length,
+          );
+        }
+        function rates(x, y) {
+          return TRAININGS.map(function (t, j) {
+            return sssUnitVal(DATA[y][x.i][j], x.i, x.k, j);
+          });
+        }
+        function render() {
+          var y = fYear.value,
+            t = fTr.value,
+            dept = fDept.value,
+            unit = fUnit.value;
+          // 閲覧範囲の全課（KPIは部・課の絞り込みに連動しない）
+          var allRows = UNITS.map(function (x) {
+            var r = rates(x, y),
+              rate = t === "" ? avg(r) : r[+t];
+            return {
+              dept: x.dept,
+              name: x.unit,
+              n: x.n,
+              rate: rate,
+              done: Math.round((x.n * rate) / 100),
+              r: r,
+            };
+          });
+          var rows = allRows.filter(function (r) {
+            return (!dept || r.dept === dept) && (!unit || r.name === unit);
+          });
+          if (fSort.value === "desc")
+            rows.sort(function (a, b) {
+              return b.rate - a.rate;
+            });
+          if (fSort.value === "asc")
+            rows.sort(function (a, b) {
+              return a.rate - b.rate;
+            });
+          document.getElementById("t1").textContent =
+            "部署別（課別） 受講率（" +
+            (t === "" ? "全研修平均" : TRAININGS[+t]) +
+            "）";
+
+          var h =
+            "<thead><tr><th>部署（部）</th><th>課</th><th>対象人数</th><th>受講済み</th><th>未受講</th><th>受講率</th><th>判定</th></tr></thead><tbody>";
+          rows.forEach(function (r) {
+            var cls = r.rate < 60 ? "bad" : r.rate < 80 ? "warn" : "";
+            var badge =
+              r.rate < 60
+                ? '<span class="badge badge-red">要フォロー</span>'
+                : r.rate < 80
+                  ? '<span class="badge badge-orange">注意</span>'
+                  : '<span class="badge badge-green">良好</span>';
+            h +=
+              "<tr><td>" +
+              esc(r.dept) +
+              "</td><td><strong>" +
+              esc(r.name) +
+              "</strong></td><td>" +
+              r.n +
+              "名</td><td>" +
+              r.done +
+              "名</td><td>" +
+              (r.n - r.done) +
+              "名</td>" +
+              '<td><div class="rate-cell"><div class="bar ' +
+              cls +
+              '"><i style="width:' +
+              r.rate +
+              '%"></i></div><b>' +
+              r.rate +
+              "%</b></div></td><td>" +
+              badge +
+              "</td></tr>";
+          });
+          if (!rows.length)
+            h +=
+              '<tr><td colspan="7" style="text-align:center;color:#888;padding:24px">該当するデータがありません</td></tr>';
+          document.getElementById("tbl").innerHTML = h + "</tbody>";
+
+          // 部署（部・課）× 研修：部の合計行の下に課の行を並べる（研修・並び順には連動しない）
+          var h2 =
+            "<thead><tr><th>部署（部／課）</th>" +
+            TRAININGS.map(function (x) {
+              return '<th style="text-align:center">' + esc(x) + "</th>";
+            }).join("") +
+            "</tr></thead><tbody>";
+          var depts = [];
+          allRows.forEach(function (r) {
+            if ((!dept || r.dept === dept) && depts.indexOf(r.dept) < 0)
+              depts.push(r.dept);
+          });
+          depts.forEach(function (dn) {
+            var us = allRows.filter(function (r) {
+                return r.dept === dn && (!unit || r.name === unit);
+              }),
+              tn = us.reduce(function (a, r) {
+                return a + r.n;
+              }, 0);
+            if (!unit) {
+              h2 +=
+                '<tr style="background:#f4f6f9"><td><strong>' +
+                esc(dn) +
+                "（部計）</strong></td>" +
+                TRAININGS.map(function (x, j) {
+                  var p = Math.round(
+                    us.reduce(function (a, r) {
+                      return a + r.n * r.r[j];
+                    }, 0) / tn,
+                  );
+                  return (
+                    '<td class="c" style="background:' +
+                    color(p) +
+                    ";color:" +
+                    (p >= 90 ? "#fff" : "#333") +
+                    '">' +
+                    p +
+                    "%</td>"
+                  );
+                }).join("") +
+                "</tr>";
+            }
+            us.forEach(function (r) {
+              h2 +=
+                '<tr><td style="padding-left:28px">' +
+                esc(r.name) +
+                "</td>" +
+                r.r
+                  .map(function (p) {
+                    return (
+                      '<td class="c" style="background:' +
+                      color(p) +
+                      ";color:" +
+                      (p >= 90 ? "#fff" : "#333") +
+                      '">' +
+                      p +
+                      "%</td>"
+                    );
+                  })
+                  .join("") +
+                "</tr>";
+            });
+          });
+          if (!depts.length)
+            h2 +=
+              '<tr><td colspan="' +
+              (TRAININGS.length + 1) +
+              '" style="text-align:center;color:#888;padding:24px">該当するデータがありません</td></tr>';
+          document.getElementById("tbl2").innerHTML = h2 + "</tbody>";
+
+          var total = allRows.reduce(function (a, x) {
+            return a + x.n;
+          }, 0);
+          var done = allRows.reduce(function (a, r) {
+            return a + r.done;
+          }, 0);
+          var low = allRows.filter(function (r) {
+            return r.rate < 60;
+          }).length;
+          var best = allRows.slice().sort(function (a, b) {
+              return b.rate - a.rate;
+            })[0],
+            worst = allRows.slice().sort(function (a, b) {
+              return a.rate - b.rate;
+            })[0];
+          document.getElementById("kpis").innerHTML =
+            '<div class="kpi"><div class="kpi-label">' +
+            esc(sc) +
+            ' 受講率</div><div class="kpi-value">' +
+            Math.round((done / total) * 100) +
+            '%</div><div class="kpi-note">' +
+            done +
+            "名 / " +
+            total +
+            "名</div></div>" +
+            '<div class="kpi" style="border-color:#1e7e46"><div class="kpi-label">最も高い課</div><div class="kpi-value" style="font-size:1.2rem">' +
+            esc(best.name) +
+            " " +
+            best.rate +
+            "%</div></div>" +
+            '<div class="kpi" style="border-color:#c0392b"><div class="kpi-label">最も低い課</div><div class="kpi-value" style="font-size:1.2rem">' +
+            esc(worst.name) +
+            " " +
+            worst.rate +
+            "%</div></div>" +
+            '<div class="kpi" style="border-color:#e08a00"><div class="kpi-label">要フォロー課（60%未満）</div><div class="kpi-value">' +
+            low +
+            "課</div></div>";
+        }
+        [fYear, fTr, fSort].forEach(function (e) {
+          e.addEventListener("change", render);
+        });
+        document.getElementById("reset").addEventListener("click", function () {
+          initOrg();
+          fYear.value = "2026";
+          fTr.value = "";
+          fSort.value = "dept";
+          render();
+        });
+        render();
+      }
+    </script>
+  </body>
+</html>

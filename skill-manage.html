@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>スキル自己申告 | Skill Support System</title>
+    <style>
+        /* パンくずリスト */
+        .breadcrumb {
+            font-size: 0.85rem; color: #6c757d; margin-bottom: 15px; display: flex; align-items: center; gap: 8px;
+        }
+        .breadcrumb a { color: #0056b3; text-decoration: none; }
+        .breadcrumb a:hover { text-decoration: underline; }
+
+        /* モーダル（確認ポップアップ）用のスタイル */
+        .modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6); z-index: 1000; justify-content: center; align-items: center;
+        }
+        .modal.active { display: flex; }
+        .modal-content {
+            background: #fff; padding: 24px; border-radius: 8px; width: 90%;
+            max-width: 500px; box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+        }
+
+        /* 差分リスト */
+        .diff-list { margin: 15px 0; padding: 10px; background: #f8f9fa; border-radius: 4px; max-height: 250px; overflow-y: auto; }
+        .diff-item { display: flex; justify-content: space-between; border-bottom: 1px solid #eee; padding: 10px 0; }
+        .diff-item:last-child { border-bottom: none; }
+        .diff-plus { color: #28a745; font-weight: bold; }
+        .diff-minus { color: #dc3545; font-weight: bold; }
+    </style>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header class="header" id="header"></header>
+    <script src="js/common.js"></script>
+
+    <main class="main-content">
+        <!-- パンくずリスト -->
+        <nav class="breadcrumb">
+            <a href="index.html">🏠 ホーム</a> ＞ <span>スキル自己申告</span>
+        </nav>
+
+        <h2 class="page-title">スキル自己申告</h2>
+        
+        <div class="card">
+            <h3 class="section-title">📝 現在のスキルレベルを入力してください</h3>
+            
+            <!-- 評価の目安 -->
+            <div style="background: #e6f0fa; padding: 12px; border-radius: 6px; margin-bottom: 20px; border: 1px solid #b8daff;">
+                <strong style="font-size: 0.9rem; color: #004085;">【点数の目安】</strong><br>
+                <span style="font-size: 0.85rem; color: #004085; line-height: 1.6;">
+                    1.0: 基礎知識あり/
+                    2.0: 指導のもと作業可能/
+                    3.0: 独力で業務遂行可能/
+                    4.0: 他者の指導が可能/
+                    5.0: 専門家レベル
+                </span>
+                <hr style="border: 0; border-top: 1px dashed #b8daff; margin: 10px 0;">
+                <span style="font-size: 0.85rem; color: #004085; font-weight: bold;">※0.5刻みで入力できます。現在の自分の実力に最も近いものを選択してください。</span>
+            </div>
+
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>スキル名</th>
+                            <th>分類</th>
+                            <th>今年の目標</th>
+                            <th>自己申告レベル</th>
+                        </tr>
+                    </thead>
+                    <tbody id="skill-rows">
+                        <!-- JSで描画 -->
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="btn-row" style="margin-top: 20px; text-align: right;">
+                <button class="btn" id="confirm-btn" style="background: #28a745; color: white; padding: 10px 24px; font-size: 1rem;">申告内容を確認する</button>
+            </div>
+        </div>
+    </main>
+
+    <!-- 差分確認モーダル -->
+    <div class="modal" id="diff-modal">
+        <div class="modal-content">
+            <h3 style="margin-top: 0; color: #333;">申告内容の確認</h3>
+            <p style="font-size: 0.9rem; color: #666;">以下の内容で自己申告を提出しますか？</p>
+            
+            <div class="diff-list" id="diff-list">
+                <!-- JSで差分を描画 -->
+            </div>
+            
+            <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px;">
+                <button class="btn btn-outline" onclick="closeModal()">キャンセル</button>
+                <button class="btn" style="background: #0056b3; color: #fff;" onclick="saveDeclaration()">確定して提出</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script src="js/skill-common.js"></script>
+    <script>
+        (function () {
+            const D = typeof SKILL_DATA !== 'undefined' ? SKILL_DATA : { skills: [] }; 
+            const U = typeof SKILL_UTIL !== 'undefined' ? SKILL_UTIL : { req: () => 0 };
+            
+            // 変更前の状態を保持（差分計算用）
+            let originalSkills = JSON.parse(JSON.stringify(D.skills));
+
+            // ==========================================
+            // 1. スキル一覧の描画
+            // ==========================================
+            const skillRows = document.getElementById("skill-rows");
+            
+            skillRows.innerHTML = D.skills.map(s => {
+                const req = U.req(s);
+                return `
+                    <tr>
+                        <td><strong>${esc(s.name)}</strong></td>
+                        <td>${esc(s.category)}</td>
+                        <td class="num">${req.toFixed(1)}</td>
+                        <td>
+                            <div class="level-control" style="display: flex; align-items: center; gap: 12px;">
+                                <input type="range" min="0" max="5" step="0.5" value="${s.level}" data-id="${s.id}" class="eval-range" style="flex: 1;">
+                                <output id="out-${s.id}" style="width: 40px; text-align: right; font-weight: bold; font-size: 1.1rem; color: #0056b3;">${s.level.toFixed(1)}</output>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join("");
+
+            // ==========================================
+            // 2. スライダーと数値表示の連動
+            // ==========================================
+            skillRows.addEventListener("input", e => {
+                if (e.target.classList.contains("eval-range")) {
+                    const val = parseFloat(e.target.value).toFixed(1);
+                    document.getElementById(`out-${e.target.dataset.id}`).textContent = val;
+                }
+            });
+
+            // ==========================================
+            // 3. 確認モーダルの制御と差分計算
+            // ==========================================
+            const diffModal = document.getElementById("diff-modal");
+
+            document.getElementById("confirm-btn").addEventListener("click", () => {
+                const inputs = document.querySelectorAll(".eval-range");
+                let diffHtml = "";
+                let hasChanges = false;
+
+                inputs.forEach(input => {
+                    const id = Number(input.dataset.id);
+                    const newVal = parseFloat(input.value);
+                    const orig = originalSkills.find(s => s.id === id);
+                    
+                    if (orig && orig.level !== newVal) {
+                        hasChanges = true;
+                        const diff = newVal - orig.level;
+                        const diffSign = diff > 0 ? "+" : "";
+                        const diffClass = diff > 0 ? "diff-plus" : "diff-minus";
+                        
+                        diffHtml += `
+                            <div class="diff-item">
+                                <span style="font-weight: bold;">${esc(orig.name)}</span>
+                                <span style="font-size: 1.1rem;">
+                                    ${orig.level.toFixed(1)} ➔ <strong>${newVal.toFixed(1)}</strong> 
+                                    <span class="${diffClass}" style="font-size: 0.9rem;">(${diffSign}${diff.toFixed(1)})</span>
+                                </span>
+                            </div>
+                        `;
+                    }
+                });
+
+                if (!hasChanges) {
+                    diffHtml = `
+                        <div style="text-align: center; color: #666; padding: 20px 0;">
+                            変更されたスキルはありません。<br>現在のレベルのまま提出しますか？
+                        </div>
+                    `;
+                }
+
+                document.getElementById("diff-list").innerHTML = diffHtml;
+                diffModal.classList.add("active");
+            });
+
+            // モーダルを閉じる
+            window.closeModal = function() {
+                diffModal.classList.remove("active");
+            };
+
+            // 保存処理
+            window.saveDeclaration = function() {
+                // UI上の数値をオリジナルデータに反映（※モックとしての処理）
+                const inputs = document.querySelectorAll(".eval-range");
+                inputs.forEach(input => {
+                    const id = Number(input.dataset.id);
+                    const s = D.skills.find(sk => sk.id === id);
+                    if (s) s.level = parseFloat(input.value);
+                });
+                
+                // 次回確認用にオリジナルデータを更新
+                originalSkills = JSON.parse(JSON.stringify(D.skills));
+                
+                closeModal();
+                showToast("自己申告を提出しました");
+            };
+        })();
+
+        // ==========================================
+        // ハンバーガーメニューの開閉
+        // ==========================================
+
+    </script>
+</body>
+</html>

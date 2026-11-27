@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>スキル分析・AI提案 | Skill Support System</title>
+    <style>
+        /* パンくずリスト用のスタイル */
+        .breadcrumb {
+            font-size: 0.85rem;
+            color: #6c757d;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .breadcrumb a {
+            color: #0056b3;
+            text-decoration: none;
+        }
+        .breadcrumb a:hover {
+            text-decoration: underline;
+        }
+        
+        /* 研修提案カードのスタイル */
+        .proposal-item {
+            background: #f8f9fa;
+            border-left: 4px solid #e08a00;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-radius: 0 4px 4px 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .proposal-info h4 {
+            margin: 0 0 8px 0;
+            color: #333;
+        }
+        .proposal-meta {
+            font-size: 0.85rem;
+            color: #666;
+            display: flex;
+            gap: 15px;
+        }
+        .meta-tag {
+            background: #e9ecef;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-weight: bold;
+            color: #495057;
+        }
+    </style>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header class="header" id="header"></header>
+    <script src="js/common.js"></script>
+
+    <main class="main-content">
+        <!-- パンくずリスト -->
+        <nav class="breadcrumb">
+            <a href="index.html">🏠 ホーム</a> ＞ <span>スキル分析・AI提案</span>
+        </nav>
+
+        <h2 class="page-title">スキル分析・AI提案</h2>
+
+        <div class="card">
+            <h3 class="section-title">📊 スキルギャップ分析</h3>
+            <p style="font-size: 0.9rem; color: #666;">今年の目標レベルと、現在の申告レベルの差分（不足分）を分析しています。</p>
+            <p class="note" style="margin: 8px 0 12px;">※目標レベルは「スキルマスタ管理」でスキルごとに設定されている年次別の目標値です。不足分のマイナス表示は「目標まであとどれだけか」を表します。</p>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>対象スキル</th>
+                            <th class="num">現在のレベル</th>
+                            <th class="num">目標レベル</th>
+                            <th class="num">不足分</th>
+                            <th style="text-align: center;">優先度</th>
+                        </tr>
+                    </thead>
+                    <tbody id="gap-rows">
+                        <!-- JSで描画 -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card" style="margin-top: 20px;">
+            <h3 class="section-title">🤖 AI推奨アクション（研修提案）</h3>
+            <p style="font-size: 0.9rem; color: #666; margin-bottom: 15px;">不足しているスキルを補うための、おすすめの研修コースです。</p>
+            
+            <div id="ai-proposal-list">
+                <!-- JSで研修データを描画 -->
+            </div>
+        </div>
+
+        <div class="card" style="margin-top: 20px;">
+            <h3 class="section-title">✨ 評価ポイント・目標進捗</h3>
+            <p style="font-size: 0.9rem; color: #666;">できるようになった項目にチェックを入れると、獲得ポイントが計算されます。</p>
+            
+            <div style="background: #f0f7ff; padding: 15px; border-radius: 8px; margin-bottom: 15px; border: 1px solid #b8daff;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                    <strong>現在の獲得ポイント</strong>
+                    <span style="font-size: 1.2rem; font-weight: bold; color: #0056b3;"><span id="total-points">0</span> / 100 pt</span>
+                </div>
+                <div class="progress" style="background-color: #fff;">
+                    <div id="point-bar" class="progress-bar" style="width: 0%; background-color: #28a745;"></div>
+                </div>
+            </div>
+
+            <ul id="eval-point-list" style="list-style: none; padding: 0;">
+                <!-- JSで描画 -->
+            </ul>
+        </div>
+    </main>
+
+    <!-- 共通ダミーデータファイルの読み込み (階層に注意) -->
+    
+    <script src="js/skill-common.js"></script>
+    <script>
+        (function () {
+
+
+            // ==========================================
+            // 1. スキルギャップ分析の描画
+            // ==========================================
+            const gapRows = document.getElementById("gap-rows");
+            const D = (typeof SKILL_DATA !== 'undefined') ? SKILL_DATA : { skills: [] }; 
+            const U = (typeof SKILL_UTIL !== 'undefined') ? SKILL_UTIL : { req: () => 0 };
+
+            let gapHtml = "";
+            let shortSkills = []; 
+
+            if (D.skills && D.skills.length > 0) {
+                D.skills.forEach(s => {
+                    const req = U.req(s);
+                    const diff = req - s.level;
+                    if (diff > 0) {
+                        shortSkills.push({ name: s.name, diff: diff });
+                        let priority = diff >= 1.0 ? '<span class="badge badge-high">高</span>' : '<span class="badge badge-mid">中</span>';
+                        gapHtml += `
+                            <tr>
+                                <td><strong>${s.name}</strong></td>
+                                <td class="num">${s.level.toFixed(1)}</td>
+                                <td class="num">${req.toFixed(1)}</td>
+                                <td class="num" style="color: red; font-weight: bold;">-${diff.toFixed(1)}</td>
+                                <td style="text-align: center;">${priority}</td>
+                            </tr>
+                        `;
+                    }
+                });
+            }
+
+            if (gapHtml === "") {
+                gapHtml = `<tr><td colspan="5" style="text-align: center;">現在、目標を下回っているスキルはありません。素晴らしいペースです！</td></tr>`;
+            }
+            if (gapRows) gapRows.innerHTML = gapHtml;
+
+
+            // ==========================================
+            // 2. AI研修提案の描画
+            // ==========================================
+            const proposalList = document.getElementById("ai-proposal-list");
+            const dummyTrainings = [
+                { id: 101, title: "実践SQL・DB設計講座", type: "集合研修", date: "2026/11/10 〜 2026/11/12", target: "データベース" },
+                { id: 102, title: "Pythonデータ分析基礎", type: "eラーニング", date: "いつでも受講可能", target: "プログラミング" }
+            ];
+
+            let proposalHtml = "";
+            if (shortSkills.length > 0) {
+                dummyTrainings.forEach(t => {
+                    // eラーニングは外部のpaizaへ、それ以外は研修マスタ画面へ（イベント処理の記載に合わせた振り分け）
+                    const linkUrl = t.type === "eラーニング" ? "https://paiza.jp/" : `training-master.html?id=${t.id}`;
+                    const linkTarget = t.type === "eラーニング" ? ' target="_blank" rel="noopener"' : '';
+                    proposalHtml += `
+                        <div class="proposal-item">
+                            <div class="proposal-info">
+                                <h4>${t.title}</h4>
+                                <div class="proposal-meta">
+                                    <span class="meta-tag">${t.type}</span>
+                                    <span>🗓 実施日: ${t.date}</span>
+                                    <span>🎯 対象スキル: ${t.target}</span>
+                                </div>
+                            </div>
+                            <div class="proposal-action">
+                                <a href="${linkUrl}"${linkTarget} class="btn btn-outline" style="text-decoration: none; padding: 8px 16px; display: inline-block;">研修詳細を見る</a>
+                            </div>
+                        </div>
+                    `;
+                });
+            } else {
+                proposalHtml = `<p>現在推奨される追加研修はありません。</p>`;
+            }
+            if (proposalList) proposalList.innerHTML = proposalHtml;
+
+
+            // ==========================================
+            // 3. 評価ポイントの計算と描画
+            // ==========================================
+            const evalList = document.getElementById("eval-point-list");
+            const pointsData = [
+                { id: 1, title: "一人で簡単なSQLのSELECT文が書ける", pt: 20, checked: true },
+                { id: 2, title: "テーブル結合（JOIN）を用いたデータ抽出ができる", pt: 30, checked: false },
+                { id: 3, title: "Pythonを用いたバッチ処理の実装ができる", pt: 50, checked: false }
+            ];
+
+            function renderPoints() {
+                if (!evalList) return;
+                evalList.innerHTML = pointsData.map(p => `
+                    <li style="padding: 10px; border-bottom: 1px solid #eee; display: flex; align-items: center; gap: 12px;">
+                        <input type="checkbox" id="chk-${p.id}" data-id="${p.id}" ${p.checked ? 'checked' : ''} style="width: 18px; height: 18px; cursor: pointer;">
+                        <label for="chk-${p.id}" style="flex: 1; cursor: pointer;">${p.title}</label>
+                        <span style="font-weight: bold; color: #0056b3; background: #e6f0fa; padding: 2px 8px; border-radius: 12px; font-size: 0.85rem;">${p.pt} pt</span>
+                    </li>
+                `).join("");
+                updateTotal();
+            }
+
+            function updateTotal() {
+                const total = pointsData.reduce((sum, p) => p.checked ? sum + p.pt : sum, 0);
+                const totalPtsEl = document.getElementById("total-points");
+                const pointBarEl = document.getElementById("point-bar");
+                if (totalPtsEl) totalPtsEl.textContent = total;
+                if (pointBarEl) pointBarEl.style.width = total + "%";
+            }
+
+            if (evalList) {
+                evalList.addEventListener("change", (e) => {
+                    if (e.target.type === "checkbox") {
+                        const item = pointsData.find(p => p.id == e.target.dataset.id);
+                        if (item) item.checked = e.target.checked;
+                        updateTotal();
+                    }
+                });
+            }
+
+            renderPoints();
+        })();
+
+        // ==========================================
+        // ハンバーガーメニューの開閉
+        // ==========================================
+
+    </script>
+</body>
+</html>

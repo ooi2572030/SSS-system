@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>お知らせ一覧 | Skill Support System</title>
+    <!-- CSSの読み込み（メインページと共通） -->
+    <style>
+      /* お知らせ一覧固有のスタイル調整 */
+      .filter-container {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 20px;
+        background: #fff;
+        padding: 16px 20px;
+        border-radius: 8px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.04);
+      }
+      .filter-group {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .search-box {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        background: #fff;
+        padding: 12px 20px;
+        border-radius: 8px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.04);
+        margin-bottom: 16px;
+      }
+      .notification-item {
+        padding: 16px;
+        border-bottom: 1px solid #eee;
+        display: flex;
+        align-items: flex-start;
+        gap: 16px;
+        background: #fff;
+        transition: background-color 0.2s;
+      }
+      .notification-item.unread {
+        background-color: #f8fbff; /* 未読は少し青みの背景 */
+        border-left: 4px solid #0056b3;
+      }
+      .notification-item.read {
+        border-left: 4px solid transparent;
+        opacity: 0.85;
+      }
+      .notification-content {
+        flex-grow: 1;
+      }
+      .notification-meta {
+        font-size: 0.8rem;
+        color: #6c757d;
+        margin-bottom: 4px;
+        display: flex;
+        gap: 12px;
+      }
+      .notification-title {
+        font-size: 1rem;
+        font-weight: bold;
+        color: #333;
+        margin-bottom: 6px;
+      }
+      .notification-text {
+        font-size: 0.9rem;
+        color: #555;
+        margin-bottom: 8px;
+      }
+      .badge-importance-high {
+        background: #dc3545;
+        color: #fff;
+      }
+      .badge-importance-middle {
+        background: #e08a00;
+        color: #fff;
+      }
+      .badge-importance-low {
+        background: #6c757d;
+        color: #fff;
+      }
+      .btn-small {
+        padding: 4px 8px;
+      }
+    </style>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+  <body>
+    <header class="header" id="header"></header>
+    <script src="js/common.js"></script>
+
+    <main class="main-content">
+      <h2 class="page-title" style="margin-bottom: 20px">お知らせ一覧</h2>
+
+      <!-- キーワード検索バー（件名・差出人・本文を対象） -->
+      <div class="search-box">
+        <label
+          style="
+            font-size: 0.85rem;
+            font-weight: bold;
+            color: #555;
+            white-space: nowrap;
+          "
+          >キーワード検索:</label
+        >
+        <input
+          type="text"
+          id="search-keyword"
+          class="form-control"
+          placeholder="件名、差出人、本文の一部を入力..."
+          oninput="filterAndSortNotifications()"
+        />
+      </div>
+
+      <!-- 絞り込み・並び替えコントロールエリア -->
+      <div class="filter-container">
+        <div class="filter-group">
+          <label style="font-size: 0.85rem; font-weight: bold; color: #555"
+            >ステータス:</label
+          >
+          <select
+            id="filter-status"
+            class="form-select"
+            style="width: 130px; padding: 6px"
+            onchange="filterAndSortNotifications()"
+          >
+            <option value="all">すべて</option>
+            <option value="unread" selected>未読のみ</option>
+            <option value="read">既読のみ</option>
+          </select>
+
+          <label
+            style="
+              font-size: 0.85rem;
+              font-weight: bold;
+              color: #555;
+              margin-left: 8px;
+            "
+            >重要度:</label
+          >
+          <select
+            id="filter-importance"
+            class="form-select"
+            style="width: 120px; padding: 6px"
+            onchange="filterAndSortNotifications()"
+          >
+            <option value="all">すべて</option>
+            <option value="high">高（要対応）</option>
+            <option value="middle">中（おすすめ）</option>
+            <option value="low">低（一般）</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <label style="font-size: 0.85rem; font-weight: bold; color: #555"
+            >並び替え:</label
+          >
+          <select
+            id="sort-order"
+            class="form-select"
+            style="width: 160px; padding: 6px"
+            onchange="filterAndSortNotifications()"
+          >
+            <option value="date-desc">受信日時（新しい順）</option>
+            <option value="date-asc">受信日時（古い順）</option>
+            <option value="importance-desc">重要度が高い順</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- お知らせリストカード（内容は「お知らせ投稿」で登録されたデータから表示） -->
+      <div class="card" style="padding: 0; overflow: hidden">
+        <div id="notification-list-container"></div>
+      </div>
+    </main>
+
+    <script src="js/notice-store.js"></script>
+    <script>
+      const IMP_LABEL = { high: "高", middle: "中", low: "低" };
+
+      // 既読・未読の切り替え
+      function toggleReadStatus(id) {
+        noticeSetRead(id, !noticeIsRead(id));
+        filterAndSortNotifications();
+      }
+
+      // リンククリック時に自動で既読にする
+      function markAsRead(id) {
+        noticeSetRead(id, true);
+      }
+
+      // 利用者に表示してよいお知らせだけを取り出し、キーワード・ステータス・重要度で絞り込み、並び替えて表示する
+      function filterAndSortNotifications() {
+        const keyword = document
+          .getElementById("search-keyword")
+          .value.toLowerCase()
+          .trim();
+        const statusFilter = document.getElementById("filter-status").value;
+        const importanceFilter =
+          document.getElementById("filter-importance").value;
+        const sortOrder = document.getElementById("sort-order").value;
+        const weight = { high: 3, middle: 2, low: 1 };
+
+        const list = loadNotices()
+          .filter((n) => noticeCanView(n)) // 表示対象に含まれるものだけ
+          .filter((n) => {
+            const status = noticeIsRead(n.id) ? "read" : "unread";
+            const matchKeyword =
+              keyword === "" ||
+              n.sender.toLowerCase().includes(keyword) ||
+              n.title.toLowerCase().includes(keyword) ||
+              n.body.toLowerCase().includes(keyword);
+            return (
+              matchKeyword &&
+              (statusFilter === "all" || status === statusFilter) &&
+              (importanceFilter === "all" || n.importance === importanceFilter)
+            );
+          })
+          .sort((a, b) => {
+            if (sortOrder === "date-asc")
+              return a.postedAt.localeCompare(b.postedAt);
+            if (sortOrder === "importance-desc")
+              return (
+                weight[b.importance] - weight[a.importance] ||
+                b.postedAt.localeCompare(a.postedAt)
+              );
+            return b.postedAt.localeCompare(a.postedAt);
+          });
+
+        const container = document.getElementById(
+          "notification-list-container",
+        );
+        if (list.length === 0) {
+          container.innerHTML =
+            '<div style="padding: 32px; text-align: center; color: #888;">該当するお知らせはありません</div>';
+          return;
+        }
+        container.innerHTML = list
+          .map((n) => {
+            const read = noticeIsRead(n.id);
+            const link = n.link
+              ? `<a href="${nEsc(n.link)}" class="btn btn-outline" style="padding: 4px 10px; font-size: 0.75rem; text-decoration: none;" onclick="markAsRead(${n.id})">${nEsc(n.linkLabel || "詳細を見る")}</a>`
+              : "";
+            return `
+                <div class="notification-item ${read ? "read" : "unread"}" data-id="${n.id}">
+                    <span class="badge badge-importance-${n.importance}" style="min-width: 65px; text-align: center;">${IMP_LABEL[n.importance]}・${read ? "既読" : "未読"}</span>
+                    <div class="notification-content">
+                        <div class="notification-meta">
+                            <span>${nEsc(noticeDateView(n.postedAt))}</span>
+                            <span>差出人: <strong>${nEsc(n.sender)}</strong></span>
+                        </div>
+                        <div class="notification-title">${nEsc(n.title)}</div>
+                        <div class="notification-text">${nEsc(n.body)}</div>
+                        ${link}
+                    </div>
+                    <button class="btn btn-outline" style="padding: 4px 8px; font-size: 0.75rem;" onclick="toggleReadStatus(${n.id})">${read ? "未読に戻す" : "既読にする"}</button>
+                </div>`;
+          })
+          .join("");
+      }
+
+      window.addEventListener("DOMContentLoaded", () => {
+        filterAndSortNotifications();
+      });
+    </script>
+  </body>
+</html>

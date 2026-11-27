@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>お知らせ編集 | Skill Support System</title>
+    <style>
+      /* ========== お知らせ 投稿・編集・管理 共通CSS ========== */
+
+      /* 入力フォーム */
+      .nf-row {
+        margin-bottom: 20px;
+      }
+      .nf-label {
+        display: block;
+        font-weight: 600;
+        font-size: 0.92rem;
+        color: #2c3e50;
+        margin-bottom: 6px;
+      }
+      .nf-req {
+        display: inline-block;
+        background: #dc3545;
+        color: #fff;
+        font-size: 0.7rem;
+        padding: 1px 6px;
+        border-radius: 3px;
+        margin-left: 6px;
+        vertical-align: middle;
+      }
+      .nf-input,
+      .nf-textarea,
+      .nf-select {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 9px 12px;
+        border: 1px solid #ccd3d0;
+        border-radius: 6px;
+        font-size: 0.95rem;
+        font-family: inherit;
+        background: #fff;
+      }
+      .nf-textarea {
+        resize: vertical;
+        min-height: 140px;
+        line-height: 1.6;
+      }
+      .nf-input:focus,
+      .nf-textarea:focus,
+      .nf-select:focus {
+        outline: 2px solid #b8d4f5;
+        border-color: #0056b3;
+      }
+      .nf-select {
+        width: auto;
+        min-width: 180px;
+      }
+      .nf-counter {
+        text-align: right;
+        font-size: 0.78rem;
+        color: #888;
+        margin-top: 4px;
+      }
+      .nf-counter-max {
+        color: #dc3545;
+        font-weight: bold;
+      }
+      .nf-err {
+        display: none;
+        color: #dc3545;
+        font-size: 0.82rem;
+        margin-top: 6px;
+      }
+      .nf-hint {
+        font-size: 0.8rem;
+        color: #777;
+        margin-top: 6px;
+        line-height: 1.6;
+      }
+
+      /* 表示対象（ラジオ） */
+      .nf-aud-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .nf-aud-item {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 10px 14px;
+        border: 1px solid #dfe5e3;
+        border-radius: 6px;
+        cursor: pointer;
+        background: #fff;
+      }
+      .nf-aud-item:hover {
+        background: #f4f8fd;
+      }
+      .nf-aud-item input {
+        margin-top: 3px;
+        accent-color: #0056b3;
+      }
+      .nf-aud-item strong {
+        display: block;
+        font-size: 0.92rem;
+        color: #2c3e50;
+      }
+      .nf-aud-item span {
+        font-size: 0.8rem;
+        color: #777;
+      }
+      .nf-dept-wrap {
+        display: none;
+        gap: 10px;
+        flex-wrap: wrap;
+        align-items: center;
+        margin: 8px 0 0 28px;
+      }
+      .nf-dept-wrap label {
+        font-size: 0.85rem;
+        color: #555;
+      }
+
+      .nf-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+        margin-top: 24px;
+        flex-wrap: wrap;
+      }
+      .nf-actions .btn {
+        padding: 9px 22px;
+        border-radius: 6px;
+        text-decoration: none;
+      }
+
+      /* 重要度バッジ（お知らせ一覧と同じ色） */
+      .imp-badge {
+        display: inline-block;
+        padding: 3px 10px;
+        border-radius: 12px;
+        font-size: 0.78rem;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .imp-high {
+        background: #dc3545;
+        color: #fff;
+      }
+      .imp-middle {
+        background: #e08a00;
+        color: #fff;
+      }
+      .imp-low {
+        background: #6c757d;
+        color: #fff;
+      }
+
+      /* 確認画面（モーダル） */
+      .nm-overlay {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.5);
+        z-index: 1500;
+        justify-content: center;
+        align-items: center;
+      }
+      .nm-box {
+        background: #fff;
+        border-radius: 8px;
+        width: 92%;
+        max-width: 640px;
+        max-height: 88vh;
+        overflow-y: auto;
+        padding: 24px;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+      }
+      .nm-lead {
+        font-size: 0.9rem;
+        color: #555;
+        margin: 0 0 14px;
+        line-height: 1.6;
+      }
+      .nm-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.92rem;
+      }
+      .nm-table th {
+        width: 120px;
+        text-align: left;
+        vertical-align: top;
+        background: #f7f9f9;
+        color: #555;
+        font-weight: 600;
+        font-size: 0.85rem;
+        padding: 10px;
+        border-bottom: 1px solid #eef1f0;
+      }
+      .nm-table td {
+        padding: 10px;
+        border-bottom: 1px solid #eef1f0;
+        white-space: pre-wrap;
+        word-break: break-word;
+        line-height: 1.6;
+      }
+      .nm-diff th {
+        width: auto;
+        text-align: center;
+      }
+      .nm-diff td.nm-item {
+        width: 100px;
+        font-weight: 600;
+        background: #f7f9f9;
+        white-space: normal;
+      }
+      .nm-before {
+        background: #fdecea;
+        color: #8a1f17;
+        text-decoration: line-through;
+      } /* 変更前：赤地＋取消線 */
+      .nm-after {
+        background: #e6f4ea;
+        color: #145c2a;
+        font-weight: 600;
+      } /* 変更後：緑地 */
+      .nm-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+        margin-top: 20px;
+      }
+      .nm-actions .btn {
+        padding: 9px 20px;
+        border-radius: 6px;
+      }
+
+      /* 一覧（投稿済みお知らせ管理） */
+      .nl-filter {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        align-items: center;
+        margin-bottom: 14px;
+      }
+      .nl-filter input[type="text"] {
+        width: 260px;
+      }
+      .nl-table td.nl-title {
+        max-width: 320px;
+      }
+      .nl-table td.nl-title a {
+        color: #0056b3;
+        text-decoration: none;
+        font-weight: 600;
+      }
+      .nl-empty {
+        text-align: center;
+        color: #888;
+        padding: 24px 0;
+      }
+      .nl-sub {
+        font-size: 0.78rem;
+        color: #888;
+      }
+      .nl-nowrap {
+        white-space: nowrap;
+      }
+
+      /* 編集画面の投稿情報 */
+      .ne-info {
+        display: flex;
+        gap: 24px;
+        flex-wrap: wrap;
+        background: #f4f8fd;
+        border-left: 4px solid #0056b3;
+        border-radius: 6px;
+        padding: 10px 16px;
+        margin-bottom: 20px;
+        font-size: 0.85rem;
+        color: #495057;
+      }
+      .nl-table .btn {
+        white-space: nowrap;
+      }
+      .nl-table td:last-child {
+        white-space: nowrap;
+      }
+    </style>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+  <body>
+    <header class="header" id="header"></header>
+    <script src="js/common.js"></script>
+
+    <main class="main-content" id="edit-main">
+      <h2 class="page-title">お知らせ編集</h2>
+
+      <div class="card" id="edit-card">
+        <h3 class="section-title">
+          お知らせの内容 <span class="admin-badge"></span>
+        </h3>
+        <div class="ne-info" id="ne-info"></div>
+
+        <div class="nf-row">
+          <label class="nf-label" for="nf-title"
+            >タイトル<span class="nf-req">必須</span></label
+          >
+          <input
+            type="text"
+            id="nf-title"
+            class="nf-input"
+            maxlength="50"
+            placeholder="例：システムメンテナンスのお知らせ"
+          />
+          <div class="nf-counter" id="cnt-title">0 / 50</div>
+          <div class="nf-err" id="err-title"></div>
+        </div>
+
+        <div class="nf-row">
+          <label class="nf-label" for="nf-body"
+            >本文<span class="nf-req">必須</span></label
+          >
+          <textarea
+            id="nf-body"
+            class="nf-textarea"
+            maxlength="500"
+            placeholder="お知らせの内容を入力してください"
+          ></textarea>
+          <div class="nf-counter" id="cnt-body">0 / 500</div>
+          <div class="nf-err" id="err-body"></div>
+        </div>
+
+        <div class="nf-row">
+          <label class="nf-label" for="nf-importance"
+            >重要度<span class="nf-req">必須</span></label
+          >
+          <select id="nf-importance" class="nf-select">
+            <option value="high">高（要対応）</option>
+            <option value="middle" selected>中（おすすめ）</option>
+            <option value="low">低（一般）</option>
+          </select>
+          <div class="nf-hint">
+            お知らせ一覧の「重要度」の絞り込み・並び替えと、ホームのバッジ表示に使われます。
+          </div>
+        </div>
+
+        <div class="nf-row">
+          <label class="nf-label"
+            >表示対象（誰に表示するか）<span class="nf-req">必須</span></label
+          >
+          <div class="nf-aud-list">
+            <label class="nf-aud-item"
+              ><input type="radio" name="nf-aud" id="nf-aud-all" value="all" />
+              <div>
+                <strong>全社員</strong><span>すべての利用者に表示します</span>
+              </div></label
+            >
+            <div>
+              <label class="nf-aud-item"
+                ><input type="radio" name="nf-aud" value="dept" />
+                <div>
+                  <strong>部署別</strong
+                  ><span>選んだ部署（部・課）の社員にだけ表示します</span>
+                </div></label
+              >
+              <div class="nf-dept-wrap" id="nf-dept-wrap">
+                <label for="nf-dept">部署（部）</label>
+                <select id="nf-dept" class="nf-select"></select>
+                <label for="nf-unit">課</label>
+                <select id="nf-unit" class="nf-select"></select>
+              </div>
+              <div class="nf-err" id="err-dept" style="margin-left: 28px"></div>
+            </div>
+            <label class="nf-aud-item"
+              ><input type="radio" name="nf-aud" value="hr" />
+              <div>
+                <strong>人事担当者のみ</strong
+                ><span>人事担当者にだけ表示します</span>
+              </div></label
+            >
+            <label class="nf-aud-item"
+              ><input type="radio" name="nf-aud" value="hr_head" />
+              <div>
+                <strong>人事担当者と部署責任者のみ</strong
+                ><span
+                  >人事担当者と、部長・課長などの部署責任者にだけ表示します</span
+                >
+              </div></label
+            >
+          </div>
+          <div class="nf-err" id="err-aud"></div>
+        </div>
+
+        <div class="nf-actions">
+          <a href="notification-manage.html" class="btn btn-outline"
+            >一覧へ戻る</a
+          >
+          <button
+            class="btn btn-outline"
+            id="btn-reset"
+            style="color: #6c757d; border-color: #ccd3d0"
+          >
+            変更を元に戻す
+          </button>
+          <button class="btn" id="btn-confirm" style="background: #0056b3">
+            変更内容を確認する
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- 変更内容の確認画面 -->
+    <div
+      class="nm-overlay"
+      id="edit-confirm"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="ec-title"
+    >
+      <div class="nm-box">
+        <h3 class="section-title" id="ec-title" style="margin-top: 0">
+          変更内容の確認
+        </h3>
+        <p class="nm-lead" id="ec-lead"></p>
+        <table class="nm-table nm-diff">
+          <thead>
+            <tr>
+              <th>項目</th>
+              <th>変更前</th>
+              <th>変更後</th>
+            </tr>
+          </thead>
+          <tbody id="ec-rows"></tbody>
+        </table>
+        <div class="nm-actions">
+          <button class="btn btn-outline" id="ec-back">戻って修正する</button>
+          <button class="btn" id="ec-ok" style="background: #28a745">
+            この内容で更新する
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script src="js/notice-store.js"></script>
+    <script src="js/notice-form.js"></script>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      if (noticeGuardPost()) {
+        const id = (location.search.match(/[?&]id=(\d+)/) || [])[1];
+        let target = id ? getNotice(id) : null;
+        let denied = false; // 部署責任者は自分の投稿しか編集できない
+        if (target && !noticeCanEdit(target)) { denied = true; target = null; }
+
+        if (!target) {
+          $("edit-main").innerHTML =
+            '<h2 class="page-title">お知らせ編集</h2><div class="card"><h3 class="section-title">' + (denied ? 'このお知らせは編集できません' : 'お知らせが見つかりません') + '</h3>' +
+            '<p class="note" style="font-size:0.95rem;">' + (denied ? '自分が投稿したお知らせのみ編集できます。' : '指定されたお知らせは存在しないか、すでに削除されています。') + '</p>' +
+            '<div class="btn-row" style="justify-content:flex-start;"><a href="notification-manage.html" class="btn btn-outline" style="text-decoration:none;">一覧へ戻る</a></div></div>';
+        } else {
+          NoticeForm.init();
+          $("ne-info").innerHTML =
+            `<span>お知らせID：<strong>${target.id}</strong></span>` +
+            `<span>投稿日時：<strong>${noticeDateView(target.postedAt)}</strong></span>` +
+            `<span>差出人：<strong>${nEsc(target.sender)}</strong></span>` +
+            `<span>最終更新：<strong>${noticeDateView(target.updatedAt)}</strong></span>`;
+          NoticeForm.setValues(target);
+
+          // 変更のある項目だけを取り出す
+          function diffs(v) {
+            const rows = [];
+            if (v.title !== target.title)
+              rows.push(["タイトル", target.title, v.title]);
+            if (v.body !== target.body)
+              rows.push(["本文", target.body, v.body]);
+            if (v.importance !== target.importance)
+              rows.push([
+                "重要度",
+                NOTICE_IMP[target.importance],
+                NOTICE_IMP[v.importance],
+              ]);
+            const before = noticeAudienceLabel(target),
+              after = noticeAudienceLabel(v);
+            if (before !== after) rows.push(["表示対象", before, after]);
+            return rows;
+          }
+
+          $("btn-confirm").addEventListener("click", () => {
+            const v = NoticeForm.read();
+            if (!NoticeForm.validate(v)) return;
+            const rows = diffs(v);
+            if (rows.length === 0) {
+              noticeToast("変更された項目がありません");
+              return;
+            }
+            $("ec-lead").textContent =
+              `${rows.length}項目を変更します。内容を確認してください。更新後は、すでに表示されているお知らせにも反映されます。`;
+            $("ec-rows").innerHTML = rows
+              .map(
+                (r) =>
+                  `<tr><td class="nm-item">${nEsc(r[0])}</td><td class="nm-before">${nEsc(r[1])}</td><td class="nm-after">${nEsc(r[2])}</td></tr>`,
+              )
+              .join("");
+            $("ec-ok").disabled = false;
+            $("edit-confirm").style.display = "flex";
+          });
+
+          const closeConfirm = () => {
+            $("edit-confirm").style.display = "none";
+          };
+          $("ec-back").addEventListener("click", closeConfirm);
+          $("edit-confirm").addEventListener("click", (e) => {
+            if (e.target.id === "edit-confirm") closeConfirm();
+          });
+          document.addEventListener("keydown", (e) => {
+            if (e.key === "Escape") closeConfirm();
+          });
+
+          $("ec-ok").addEventListener("click", () => {
+            $("ec-ok").disabled = true;
+            const v = NoticeForm.read();
+            sssRecordChange("更新", "お知らせ", target.id, target.title, diffs(v).map((r) => ({ name: r[0], before: r[1], after: r[2] })));
+            updateNotice(target.id, {
+              title: v.title,
+              body: v.body,
+              importance: v.importance,
+              audience: v.audience,
+              dept: v.dept,
+              unit: v.unit,
+            });
+            noticeSetFlash("お知らせを更新しました");
+            location.href = "notification-manage.html";
+          });
+
+          $("btn-reset").addEventListener("click", () =>
+            NoticeForm.setValues(target),
+          );
+        }
+      }
+
+
+    </script>
+  </body>
+</html>

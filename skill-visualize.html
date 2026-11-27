@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>育成状況ダッシュボード | Skill Support System</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header class="header" id="header"></header>
+    <script src="js/common.js"></script>
+
+    <main class="main-content">
+        <h2 class="page-title">育成状況ダッシュボード</h2>
+
+        <div class="card">
+            <div class="summary-row">
+                <div class="stat-box">
+                    <div class="stat-label">総合スコア</div>
+                    <div class="stat-value" id="st-score" style="display: flex; flex-direction: column; align-items: center;">-</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">今年の目標</div>
+                    <div class="stat-value" id="st-target">-</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">目標までの差</div>
+                    <div class="stat-value" id="st-diff">-</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">研修受講率</div>
+                    <div class="stat-value" id="st-training">-</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">取得資格数</div>
+                    <div class="stat-value" id="st-qual">-</div>
+                </div>
+            </div>
+            <p class="note" style="margin-top: 10px;">※総合スコアは、現在のスキルレベルの平均（5点満点）です。今年の目標は年次ごとの目標スコアを5点満点に換算したものと比べています。</p>
+        </div>
+
+        <div class="card">
+            <h3 class="section-title">成長推移</h3>
+            <div class="chart-box">
+                <canvas id="growthChart"></canvas>
+            </div>
+            <p class="note">総合スコア（スキルレベルの平均・5点満点）の推移と、年次ごとの目標ラインです。</p>
+        </div>
+
+        <div class="grid-2">
+            <div class="card">
+                <h3 class="section-title">スキルバランス</h3>
+                <div class="chart-box">
+                    <canvas id="radarChart"></canvas>
+                </div>
+                <p class="note">現在のレベルと今年の目標を比較できます。</p>
+            </div>
+
+            <div class="card">
+                <h3 class="section-title">研修受講状況</h3>
+                <div class="progress">
+                    <div class="progress-bar" id="training-bar" style="width: 0%;"></div>
+                </div>
+                <p class="note" id="training-text"></p>
+                <div class="table-wrap" style="margin-top: 12px;">
+                    <table class="data-table">
+                        <thead><tr><th>研修名</th><th>種別</th><th>状態</th></tr></thead>
+                        <tbody id="training-rows"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+    <script src="js/skill-common.js"></script>
+    <script>
+        (function () {
+            const D = SKILL_DATA; const U = SKILL_UTIL; const year = D.user.year;
+
+            // 【点数の出所】すべて js/skill-common.js の SKILL_DATA から計算しています（直書きの数字ではありません）
+            //   総合スコア：現在のスキルレベルの平均（5点満点。SKILL_UTIL.totalScore() ÷ 10）
+            //   今年の目標：SKILL_DATA.targets[年次]（50点換算の年次目標スコア）を ÷ 10 して5点満点に換算
+            //   目標までの差：今年の目標 − 総合スコア ／ 前年比：総合スコア − SKILL_DATA.history の最終スコア（÷10換算）
+            //   研修受講率：SKILL_DATA.trainings のうち「受講済」の割合 ／ 取得資格数：状態が「取得済」の件数
+
+            // 表示は5点満点に統一する（チーム方針）。元の総合スコアは平均 × 10（50点満点）なので ÷ 10 で戻す
+            const score = U.totalScore() / 10;
+            const target = D.targets[year] / 10;
+            const diff = target - score;
+            const doneCount = D.trainings.filter(t => t.status === "受講済").length;
+            const trainingRate = Math.round(doneCount / D.trainings.length * 100);
+
+            // 前年比（成長度）の計算
+            const historyList = D.history;
+            const prevScore = historyList.length > 0 ? historyList[historyList.length - 1].score / 10 : score;
+            const growth = score - prevScore;
+            const growthColor = growth >= 0 ? "#28a745" : "#dc3545"; // プラスなら緑、マイナスなら赤
+            const growthSign = growth >= 0 ? "+" : "";
+
+            // 総合スコアの下に前年比を表示
+            document.getElementById("st-score").innerHTML = `
+                ${score.toFixed(1)}点
+                <span style="font-size: 0.85rem; color: ${growthColor}; font-weight: normal; margin-top: 4px;">(前年比 ${growthSign}${growth.toFixed(1)}点)</span>
+            `;
+            
+            document.getElementById("st-target").textContent = target.toFixed(1) + "点";
+            document.getElementById("st-diff").textContent = diff > 0 ? "あと " + diff.toFixed(1) + "点" : "達成";
+            document.getElementById("st-training").textContent = trainingRate + "%";
+            document.getElementById("st-qual").textContent = D.qualifications.filter(q => q.status === "取得済").length + "件";
+
+            const history = historyList.map(h => ({ label: h.label, score: h.score / 10 })).concat([{ label: "現在", score: score }]);
+            function targetOf(label) { const m = label.match(/^(\d)年目/); return D.targets[m ? Number(m[1]) : year] / 10; }
+
+            new Chart(document.getElementById("growthChart"), {
+                type: "line",
+                data: {
+                    labels: history.map(h => h.label),
+                    datasets: [
+                        { label: "総合スコア", data: history.map(h => h.score), borderColor: "#0056b3", backgroundColor: "rgba(0, 86, 179, 0.1)", fill: true, tension: 0.3 },
+                        { label: "年次目標", data: history.map(h => targetOf(h.label)), borderColor: "#dc3545", borderDash: [6, 4], pointRadius: 0, fill: false }
+                    ]
+                },
+                options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 0, max: 5 } } }
+            });
+
+            new Chart(document.getElementById("radarChart"), {
+                type: "radar",
+                data: {
+                    labels: D.skills.map(s => s.name),
+                    datasets: [
+                        { label: "現在のレベル", data: D.skills.map(s => s.level), borderColor: "#0056b3", backgroundColor: "rgba(0, 86, 179, 0.2)" },
+                        { label: year + "年目の目標", data: D.skills.map(s => U.req(s)), borderColor: "#adb5bd", backgroundColor: "rgba(0, 0, 0, 0)", borderDash: [5, 5] }
+                    ]
+                },
+                options: { responsive: true, maintainAspectRatio: false, scales: { r: { min: 0, max: 5, ticks: { stepSize: 1 } } } }
+            });
+
+            const BADGE = { "受講済": "badge-done", "受講中": "badge-learning", "予定": "badge-apply", "未受講": "badge-pending" };
+            document.getElementById("training-bar").style.width = trainingRate + "%";
+            document.getElementById("training-text").textContent = `受講済 ${doneCount} / 全${D.trainings.length}件（受講率 ${trainingRate}%）`;
+            document.getElementById("training-rows").innerHTML = D.trainings.map(t => `<tr><td>${esc(t.name)}</td><td>${esc(t.type)}</td><td><span class="badge ${BADGE[t.status] || "badge-pending"}">${esc(t.status)}</span></td></tr>`).join("");
+        })();
+
+    </script>
+</body>
+</html>

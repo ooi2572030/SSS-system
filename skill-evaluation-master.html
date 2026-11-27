@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>評価マスタ管理（大きな目標） | Skill Support System</title>
+    <style>
+        /* タイトル横のページ切替ボタン */
+        .title-link { font-size: 14px; font-weight: normal; margin-left: 16px; padding: 6px 14px; border: 1px solid #0056b3; border-radius: 6px; color: #0056b3; background: #fff; text-decoration: none; vertical-align: middle; }
+        .title-link:hover { background: #0056b3; color: #fff; }
+        /* 一覧内の「小さな目標を設定」リンク（ボタン見た目） */
+        a.btn { text-decoration: none; }
+    </style>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-roles="hr">
+    <header class="header" id="header"></header>
+    <script src="js/common.js"></script>
+
+    <main class="main-content">
+        <h2 class="page-title">評価マスタ管理（大きな目標）
+            <a href="skill-approval.html" class="title-link">評価ポイント申請の承認 →</a>
+        </h2>
+
+        <!-- 大きな目標の一覧 -->
+        <div class="card">
+            <h3 class="section-title">大きな目標一覧 <span class="admin-badge">人事・管理者向け</span></h3>
+            <div class="form-inline" style="margin-top: 0; margin-bottom: 10px;">
+                <label class="note">対象年次</label>
+                <select id="f-year">
+                    <option value="">すべて</option>
+                    <option value="1">1年目</option>
+                    <option value="2">2年目</option>
+                    <option value="3">3年目</option>
+                </select>
+            </div>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>年次</th>
+                            <th>職種</th>
+                            <th>大きな目標</th>
+                            <th class="num">配点</th>
+                            <th>社員への公開</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="goal-rows"></tbody>
+                </table>
+            </div>
+            <p class="note">「小さな目標を設定」を押すと、その目標の小さな目標を編集する画面に移動します。</p>
+        </div>
+
+        <!-- 大きな目標の登録・編集 -->
+        <div class="card">
+            <h3 class="section-title" id="g-form-title">大きな目標を追加</h3>
+            <input type="hidden" id="g-id">
+            <div class="form-inline" style="margin-top: 0;">
+                <select id="g-year">
+                    <option value="1">1年目</option>
+                    <option value="2">2年目</option>
+                    <option value="3">3年目</option>
+                </select>
+                <select id="g-job">
+                    <option value="共通">共通</option>
+                    <option value="開発">開発</option>
+                    <option value="営業">営業</option>
+                </select>
+                <input type="text" id="g-title" placeholder="大きな目標（例：Webアプリの機能を1人で実装できる）" style="flex: 1; min-width: 260px;">
+            </div>
+            <div class="btn-row">
+                <button class="btn btn-outline" id="g-cancel" style="display: none;">キャンセル</button>
+                <button class="btn" id="g-submit">追加</button>
+            </div>
+        </div>
+    </main>
+
+    <div class="toast" id="toast"></div>
+
+    <script src="js/skill-common.js"></script>
+    <script src="js/goal-common.js"></script>
+    <script>
+        (function () {
+            const D = GOAL_DATA;
+            const U = GOAL_UTIL;
+            const $ = id => document.getElementById(id);
+            const ITEMS_PAGE = "skill-evaluation-master-items.html";   // 小さな目標の画面（ファイル名を変えたらここも変更）
+            const THIS_PAGE = location.pathname.split("/").pop() || "skill-evaluation-master.html";   // この画面のファイル名（戻り先として渡す）
+            const PUB = on => on
+                ? `<span class="badge badge-done">公開</span>`
+                : `<span class="badge badge-pending">非公開</span>`;
+            const DEL_STYLE = "color: #dc3545; border-color: #dc3545;";
+            const uid = () => "x" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+            const goalOf = id => D.goals.find(g => g.id === id);
+
+            function renderGoals() {
+                const y = $("f-year").value;
+                const list = D.goals.filter(g => !y || g.year === Number(y));
+                $("goal-rows").innerHTML = list.length ? list.map(g => `
+                    <tr>
+                        <td>${g.year}年目</td>
+                        <td>${esc(g.job)}</td>
+                        <td>${esc(g.title)}</td>
+                        <td class="num">${U.total(g).toFixed(1)} / ${U.MAX_POINTS.toFixed(1)}</td>
+                        <td>${PUB(g.public)}</td>
+                        <td style="white-space: nowrap;">
+                            <a class="btn btn-small" href="${ITEMS_PAGE}?goal=${encodeURIComponent(g.id)}&from=${encodeURIComponent(THIS_PAGE)}">小さな目標を設定</a>
+                            <button class="btn btn-small btn-outline" data-toggle="${g.id}">${g.public ? "非公開にする" : "公開する"}</button>
+                            <button class="btn btn-small btn-outline" data-edit="${g.id}">編集</button>
+                            <button class="btn btn-small btn-outline" data-del="${g.id}" style="${DEL_STYLE}">削除</button>
+                        </td>
+                    </tr>`).join("")
+                    : `<tr><td colspan="6" class="note">該当する目標がありません</td></tr>`;
+            }
+
+            function resetGoalForm() {
+                $("g-id").value = "";
+                $("g-title").value = "";
+                $("g-year").value = "1";
+                $("g-job").value = "共通";
+                $("g-form-title").textContent = "大きな目標を追加";
+                $("g-submit").textContent = "追加";
+                $("g-cancel").style.display = "none";
+            }
+
+            $("g-submit").addEventListener("click", () => {
+                const title = $("g-title").value.trim();
+                if (!title) { showToast("大きな目標を入力してください"); return; }
+                const data = { year: Number($("g-year").value), job: $("g-job").value, title: title };
+                const id = $("g-id").value;
+                if (id) {
+                    Object.assign(goalOf(id), data);
+                    showToast("大きな目標を更新しました");
+                } else {
+                    D.goals.push({ id: uid(), public: false, items: [], ...data });
+                    showToast("大きな目標を追加しました（初期状態は非公開です。「小さな目標を設定」へ進んでください）");
+                }
+                GOAL_STORE.saveGoals();   // 実装時：DBへ保存
+                resetGoalForm();
+                renderGoals();
+            });
+
+            $("g-cancel").addEventListener("click", resetGoalForm);
+            $("f-year").addEventListener("change", renderGoals);
+
+            $("goal-rows").addEventListener("click", e => {
+                const t = e.target;
+                if (t.dataset.toggle) {
+                    const g = goalOf(t.dataset.toggle);
+                    g.public = !g.public;
+                    GOAL_STORE.saveGoals();
+                    renderGoals();
+                    showToast(`「${g.title}」を${g.public ? "公開" : "非公開"}にしました`);
+                } else if (t.dataset.edit) {
+                    const g = goalOf(t.dataset.edit);
+                    $("g-id").value = g.id;
+                    $("g-year").value = String(g.year);
+                    $("g-job").value = g.job;
+                    $("g-title").value = g.title;
+                    $("g-form-title").textContent = "大きな目標を編集";
+                    $("g-submit").textContent = "更新";
+                    $("g-cancel").style.display = "inline-block";
+                    $("g-form-title").scrollIntoView({ behavior: "smooth", block: "start" });
+                } else if (t.dataset.del) {
+                    const g = goalOf(t.dataset.del);
+                    if (!confirm(`「${g.title}」と、紐づく小さな目標を削除しますか？`)) return;
+                    D.goals = D.goals.filter(x => x.id !== g.id);
+                    GOAL_STORE.saveGoals();
+                    renderGoals();
+                    showToast("大きな目標を削除しました");
+                }
+            });
+
+            resetGoalForm();
+            renderGoals();
+        })();
+    </script>
+</body>
+</html>
